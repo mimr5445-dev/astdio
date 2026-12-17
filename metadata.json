@@ -1,0 +1,6 @@
+{
+  "name": "أثير ستوديو",
+  "description": "استوديو سينمائي شخصي بالذكاء الاصطناعي يحوّل الأفكار الصوتية والنصية إلى ملف إنتاج متكامل بالسيناريو والشخصيات واللقطات.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

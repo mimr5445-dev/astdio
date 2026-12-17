@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">أثير ستوديو</string>
+
+    <!-- Navigation -->
+    <string name="nav_studio">الاستوديو</string>
+    <string name="nav_vault">الخزينة</string>
+
+    <!-- Studio / Creation Screen -->
+    <string name="studio_badge">استوديو الإخراج الشخصي</string>
+    <string name="studio_hero_title">اهمس بفكرتك… وُلدَت ملحمتك</string>
+    <string name="studio_hero_subtitle">حوّل أي ومضة خيال إلى ملف إنتاج سينمائي متكامل بالسيناريو، الشخصيات، العوالم، واللقطات في ثوانٍ.</string>
+    <string name="studio_prompt_label">بذرة الفكرة أو المشهد</string>
+    <string name="studio_mode_text">فكرة نصية</string>
+    <string name="studio_mode_whisper">همس صوتي</string>
+    <string name="studio_whisper_stage_title">اضغط للهمس بفكرتك السينمائية</string>
+    <string name="studio_whisper_stage_hint">تحدّث بحرية وسيتحول صوتك فوراً إلى نص قابل للتعديل والتوليد</string>
+    <string name="studio_prompt_placeholder">مثال: رائد فضاء يعثر على مكتبة أثرية مخفية تحت جليد قمر أوروبا، تحمل سجلات الحضارات المنسية…</string>
+    <string name="studio_whisper_start">همس صوتي</string>
+    <string name="studio_whisper_listening">يستمع الاستوديو الآن…</string>
+    <string name="studio_whisper_stop">إيقاف الهمس</string>
+    <string name="studio_generate_cta">تجسيد ملف الإنتاج</string>
+    <string name="studio_genre_label">الطابع الدرامي (اختياري)</string>
+    <string name="studio_ratio_label">نسبة العرض السينمائي</string>
+    <string name="studio_empty_prompt_error">اكتب فكرتك أو اهمس بها أولاً ليبدأ الاستوديو بالتجسيد.</string>
+    <string name="studio_mic_denied_error">تم رفض إذن الميكروفون. يمكنك متابعة الكتابة الحرة أو تفعيل الإذن من الإعدادات.</string>
+    <string name="studio_speech_unavailable">التعرف الصوتي غير متوفر على هذا الجهاز؛ يمكنك الكتابة الحرة مباشرة.</string>
+    <string name="studio_synthesizing_title">جاري صياغة العالم السينمائي…</string>
+
+    <!-- Placeholder AI Notice -->
+    <string name="firebase_ai_notice_title">وضع المعاينة التجريبية (يتطلب تفعيل Firebase)</string>
+    <string name="firebase_ai_notice_body">يعرض التطبيق حالياً نماذج إنتاج تجريبية مبنية على فكرتك؛ لتوليد سيناريوهات وصور حية بالذكاء الاصطناعي يجب تفعيل Firebase AI Logic.</string>
+    <string name="firebase_image_notice">يتطلب توليد اللوحات البصرية الحية بالذكاء الاصطناعي تفعيل Firebase AI Logic. يمكنك إرفاق صورة مرجعية من جهازك أدناه.</string>
+
+    <!-- Vault / Projects Library -->
+    <string name="vault_title">خزينة الإنتاج المحلية</string>
+    <string name="vault_subtitle">مشاريعك المحفوظة بأمان على جهازك</string>
+    <string name="vault_search_placeholder">ابحث بعنوان الفيلم أو الفكرة…</string>
+    <string name="vault_empty_title">خزينتك تنتظر أول عمل سينمائي</string>
+    <string name="vault_empty_subtitle">عد إلى الاستوديو واهمس بأول فكرة لتحويلها إلى ملف إنتاج متكامل.</string>
+    <string name="vault_go_to_studio">ابدأ مشروعاً جديداً</string>
+    <string name="vault_delete_project">حذف المشروع</string>
+    <string name="vault_confirm_delete_title">حذف ملف الإنتاج؟</string>
+    <string name="vault_confirm_delete_msg">سيتم حذف المشروع وجميع مشاهده وشخصياته ولقطاته من الجهاز نهائياً.</string>
+    <string name="action_delete">حذف</string>
+    <string name="action_cancel">إلغاء</string>
+
+    <!-- Production Bible Tabs -->
+    <string name="tab_vision">الرؤية والموسيقى</string>
+    <string name="tab_script">السيناريو</string>
+    <string name="tab_world">الشخصيات والعوالم</string>
+    <string name="tab_shots">قائمة اللقطات</string>
+
+    <!-- Production Bible Details -->
+    <string name="bible_logline">الجملة المفتاحية (Logline)</string>
+    <string name="bible_synopsis">المعالجة الدرامية</string>
+    <string name="bible_visual_direction">الرؤية البصرية ولوحة الألوان</string>
+    <string name="bible_music_direction">الموسيقى التصويرية وتصميم الصوت</string>
+    <string name="bible_share_export">تصدير ومشاركة الملف</string>
+    <string name="bible_table_read">قراءة درامية</string>
+    <string name="bible_stop_read">إيقاف القراءة</string>
+    <string name="bible_expand_scene">تطوير المشهد</string>
+    <string name="bible_expand_prompt_hint">أضف توجيه المخرج (مثلاً: زد التوتر الدرامي وأضف حواراً حاسماً)</string>
+    <string name="bible_expand_submit">تحديث المشهد</string>
+    <string name="bible_characters_section">الشخصيات الرئيسية</string>
+    <string name="bible_environments_section">البيئات والعوالم</string>
+    <string name="bible_generate_visual">توليد لوحة بصرية (AI)</string>
+    <string name="bible_attach_photo">إرفاق مرجع بصري</string>
+    <string name="bible_image_prompt_label">موجه اللقطة البصري</string>
+    <string name="bible_back">رجوع</string>
+    <string name="bible_scenes_count">%1$d مشاهد</string>
+    <string name="bible_shots_count">%1$d لقطات</string>
+    <string name="bible_characters_count">%1$d شخصيات</string>
+</resources>
