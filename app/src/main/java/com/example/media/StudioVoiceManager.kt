@@ -331,7 +331,7 @@ class StudioVoiceManager(private val appContext: Context) {
             }
         }
         if (isReleased) {
-            runCatching { created.shutdown() }
+            runCatching { created?.shutdown() }
         } else {
             tts = created
         }
