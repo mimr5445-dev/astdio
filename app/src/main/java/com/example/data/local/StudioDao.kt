@@ -15,8 +15,16 @@ interface StudioDao {
     fun observeAllProjects(): Flow<List<FilmProjectEntity>>
 
     @Transaction
+    @Query("SELECT * FROM film_projects ORDER BY updatedAt DESC")
+    fun observeAllProductionBibles(): Flow<List<FullProductionBible>>
+
+    @Transaction
     @Query("SELECT * FROM film_projects WHERE id = :projectId")
     fun observeProductionBible(projectId: Long): Flow<FullProductionBible?>
+
+    @Transaction
+    @Query("SELECT * FROM film_projects WHERE id = :projectId")
+    suspend fun getProductionBibleOnce(projectId: Long): FullProductionBible?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertProject(project: FilmProjectEntity): Long
@@ -54,6 +62,15 @@ interface StudioDao {
 
     @Query("UPDATE film_projects SET updatedAt = :timestamp WHERE id = :projectId")
     suspend fun touchProject(projectId: Long, timestamp: Long = System.currentTimeMillis())
+
+    @Query("SELECT localImagePath FROM character_profiles WHERE id = :characterId")
+    suspend fun getCharacterImagePath(characterId: Long): String?
+
+    @Query("SELECT localImagePath FROM world_environments WHERE id = :environmentId")
+    suspend fun getEnvironmentImagePath(environmentId: Long): String?
+
+    @Query("SELECT localImagePath FROM storyboard_shots WHERE id = :shotId")
+    suspend fun getShotImagePath(shotId: Long): String?
 
     @Query("UPDATE character_profiles SET localImagePath = :path WHERE id = :characterId")
     suspend fun updateCharacterImage(characterId: Long, path: String?)

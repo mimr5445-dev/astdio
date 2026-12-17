@@ -22,21 +22,28 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MovieCreation
 import androidx.compose.material.icons.rounded.Stop
@@ -50,11 +57,13 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,15 +72,19 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.example.R
+import com.example.data.ai.PlaceholderCinemaAiRepository
+import com.example.data.local.FilmProjectEntity
 import com.example.media.VoiceCaptureState
 import com.example.ui.components.AcousticWaveformBars
 import com.example.ui.components.AcousticWhisperButton
@@ -80,6 +93,7 @@ import com.example.ui.components.DirectorViewfinderOverlay
 import com.example.ui.components.FirebaseAiNoticeBanner
 import com.example.ui.components.GoldPrimaryButton
 import com.example.ui.components.GoldenSpotlightCard
+import com.example.ui.components.LtrContent
 import com.example.ui.theme.BurnishedGold
 import com.example.ui.theme.ChampagneShimmer
 import com.example.ui.theme.CharcoalStage
@@ -92,32 +106,55 @@ import com.example.ui.theme.MidnightSlate
 import com.example.ui.theme.MutedAsh
 import com.example.ui.theme.ObsidianVoid
 import com.example.ui.theme.SilverMist
+import com.example.ui.theme.SmokedVelvet
 import com.example.ui.theme.SoftHairline
 import com.example.ui.viewmodel.StudioGenerationState
+import com.example.util.ArabicFormatters
 
 private enum class StudioInputMode {
     TEXT,
     WHISPER
 }
 
-private val GENRE_OPTIONS = listOf(
-    "دراما ملحمية",
-    "خيال علمي",
-    "ملحمة تاريخية",
-    "غموض نوار",
-    "أنمي سينمائي"
+private data class InspirationSpark(
+    val prompt: String,
+    val suggestedGenre: String
+)
+
+private data class AspectRatioOption(
+    val value: String,
+    val subtitleRes: Int,
+    val boxWidth: Dp,
+    val boxHeight: Dp
 )
 
 private val ASPECT_RATIO_OPTIONS = listOf(
-    "2.39:1",
-    "16:9",
-    "9:16"
+    AspectRatioOption("2.39:1", R.string.studio_ratio_cinema, 24.dp, 11.dp),
+    AspectRatioOption("16:9", R.string.studio_ratio_widescreen, 22.dp, 13.dp),
+    AspectRatioOption("9:16", R.string.studio_ratio_vertical, 12.dp, 20.dp)
 )
 
 private val QUICK_INSPIRATIONS = listOf(
-    "ساعاتي أعمى يكتشف أن ساعاته تُعيد إحياء ذكريات أصحابها",
-    "محطة أبحاث مهجورة تحت جليد قمر أوروبا تستقبل رسالة من الأرض قبل ألف عام",
-    "مخطوطة مفقودة في قرطبة تفتح بوابة بين زمنين متوازيين"
+    InspirationSpark(
+        prompt = "ساعاتي أعمى يكتشف أن ساعاته تُعيد إحياء ذكريات أصحابها",
+        suggestedGenre = "دراما ملحمية"
+    ),
+    InspirationSpark(
+        prompt = "محطة أبحاث مهجورة تحت جليد قمر أوروبا تستقبل رسالة من الأرض قبل ألف عام",
+        suggestedGenre = "خيال علمي"
+    ),
+    InspirationSpark(
+        prompt = "مخطوطة مفقودة في قرطبة تفتح بوابة بين زمنين متوازيين",
+        suggestedGenre = "ملحمة تاريخية"
+    ),
+    InspirationSpark(
+        prompt = "محقق يتلقى تسجيلات صوتية لمكالمات لم تقع بعد في مدينة لا يتوقف فيها المطر",
+        suggestedGenre = "غموض نوار"
+    ),
+    InspirationSpark(
+        prompt = "حارس منارة قديمة يكتشف أن ضوءها يستدعي سفناً من عوالم منسية",
+        suggestedGenre = "فانتازيا"
+    )
 )
 
 @Composable
@@ -127,6 +164,8 @@ fun CreationStageScreen(
     selectedAspectRatio: String,
     generationState: StudioGenerationState,
     voiceState: VoiceCaptureState,
+    voiceRmsLevel: Float,
+    latestProject: FilmProjectEntity?,
     isPlaceholderAiMode: Boolean,
     contentPadding: PaddingValues,
     onPromptChange: (String) -> Unit,
@@ -135,10 +174,13 @@ fun CreationStageScreen(
     onStartWhisper: () -> Unit,
     onStopWhisper: () -> Unit,
     onClearVoiceError: () -> Unit,
-    onGenerateClick: () -> Unit
+    onGenerateClick: () -> Unit,
+    onOpenLatestProject: (Long) -> Unit
 ) {
     val context = LocalContext.current
-    var inputMode by remember { mutableStateOf(StudioInputMode.TEXT) }
+    val layoutDirection = LocalLayoutDirection.current
+    var inputMode by rememberSaveable { mutableStateOf(StudioInputMode.TEXT) }
+    var noticeDismissed by rememberSaveable { mutableStateOf(false) }
     var permissionDeniedMessage by remember { mutableStateOf<String?>(null) }
     val deniedString = stringResource(R.string.studio_mic_denied_error)
 
@@ -178,7 +220,12 @@ fun CreationStageScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(ObsidianVoid)
-            .padding(contentPadding),
+            .padding(
+                start = contentPadding.calculateStartPadding(layoutDirection),
+                end = contentPadding.calculateEndPadding(layoutDirection),
+                bottom = contentPadding.calculateBottomPadding()
+            )
+            .imePadding(),
         contentAlignment = Alignment.TopCenter
     ) {
         Column(
@@ -189,11 +236,11 @@ fun CreationStageScreen(
                 .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            // Hero Cinematic Banner with Viewfinder Framing
+            // Edge-to-edge Hero Cinematic Banner bleeding cleanly behind the status bar
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(236.dp)
+                    .height(276.dp)
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.img_studio_hero_1797474186860),
@@ -207,8 +254,8 @@ fun CreationStageScreen(
                         .background(
                             Brush.verticalGradient(
                                 colors = listOf(
-                                    ObsidianVoid.copy(alpha = 0.25f),
-                                    ObsidianVoid.copy(alpha = 0.72f),
+                                    ObsidianVoid.copy(alpha = 0.35f),
+                                    ObsidianVoid.copy(alpha = 0.68f),
                                     ObsidianVoid
                                 )
                             )
@@ -216,12 +263,15 @@ fun CreationStageScreen(
                 )
                 DirectorViewfinderOverlay(
                     aspectRatioLabel = selectedAspectRatio,
-                    modifier = Modifier.fillMaxSize()
+                    isRecording = isListening,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
                 )
                 Column(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
-                        .padding(horizontal = 20.dp, vertical = 14.dp),
+                        .padding(horizontal = 24.dp, vertical = 18.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Surface(
@@ -264,8 +314,67 @@ fun CreationStageScreen(
                 modifier = Modifier.padding(horizontal = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                if (isPlaceholderAiMode) {
-                    FirebaseAiNoticeBanner()
+                AnimatedVisibility(visible = isPlaceholderAiMode && !noticeDismissed) {
+                    FirebaseAiNoticeBanner(
+                        onDismiss = { noticeDismissed = true }
+                    )
+                }
+
+                // Quick-resume pill for returning creators
+                if (latestProject != null) {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable(enabled = !isSynthesizing) {
+                                onOpenLatestProject(latestProject.id)
+                            }
+                            .testTag("resume_latest_project"),
+                        shape = RoundedCornerShape(14.dp),
+                        color = SmokedVelvet,
+                        border = BorderStroke(1.dp, SoftHairline)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(BurnishedGold.copy(alpha = 0.14f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.History,
+                                    contentDescription = null,
+                                    tint = BurnishedGold,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.studio_resume_latest),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = BurnishedGold
+                                )
+                                Text(
+                                    text = latestProject.title,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                    color = IvoryText,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                contentDescription = null,
+                                tint = SilverMist,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
                 }
 
                 // Dual-Mode Idea Capture Card (Text Idea OR Voice Whisper)
@@ -281,8 +390,8 @@ fun CreationStageScreen(
                             color = ChampagneShimmer
                         )
                         Text(
-                            text = "${promptText.length} حرف",
-                            style = MaterialTheme.typography.labelSmall,
+                            text = ArabicFormatters.formatCharCount(promptText.length),
+                            style = MaterialTheme.typography.bodySmall,
                             color = MutedAsh
                         )
                     }
@@ -354,7 +463,7 @@ fun CreationStageScreen(
                                                 ) {
                                                     Icon(
                                                         imageVector = Icons.Rounded.Clear,
-                                                        contentDescription = stringResource(R.string.action_cancel),
+                                                        contentDescription = stringResource(R.string.studio_clear_prompt),
                                                         tint = SilverMist,
                                                         modifier = Modifier.size(20.dp)
                                                     )
@@ -402,11 +511,13 @@ fun CreationStageScreen(
                                                     tint = BurnishedGold,
                                                     modifier = Modifier.size(16.dp)
                                                 )
-                                                Text(
-                                                    text = selectedAspectRatio,
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    color = IvoryText
-                                                )
+                                                LtrContent {
+                                                    Text(
+                                                        text = selectedAspectRatio,
+                                                        style = MaterialTheme.typography.labelMedium,
+                                                        color = IvoryText
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -421,7 +532,7 @@ fun CreationStageScreen(
                                         .background(
                                             Brush.radialGradient(
                                                 colors = listOf(
-                                                    BurnishedGold.copy(alpha = if (isListening) 0.16f else 0.08f),
+                                                    BurnishedGold.copy(alpha = if (isListening) 0.18f else 0.08f),
                                                     MidnightSlate
                                                 )
                                             )
@@ -444,6 +555,7 @@ fun CreationStageScreen(
 
                                     AcousticWaveformBars(
                                         isActive = isListening,
+                                        rmsLevel = voiceRmsLevel,
                                         modifier = Modifier.height(40.dp)
                                     )
 
@@ -495,21 +607,30 @@ fun CreationStageScreen(
                                         ) {
                                             Column(
                                                 modifier = Modifier.padding(12.dp),
-                                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                                verticalArrangement = Arrangement.spacedBy(4.dp)
                                             ) {
                                                 Text(
                                                     text = promptText,
                                                     style = MaterialTheme.typography.bodyMedium,
                                                     color = IvoryText
                                                 )
-                                                Text(
-                                                    text = "تعديل النص الملتقط ←",
-                                                    style = MaterialTheme.typography.labelLarge,
-                                                    color = BurnishedGold,
-                                                    modifier = Modifier
-                                                        .minimumInteractiveComponentSize()
-                                                        .clickable { inputMode = StudioInputMode.TEXT }
-                                                )
+                                                TextButton(
+                                                    onClick = { inputMode = StudioInputMode.TEXT },
+                                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                                                ) {
+                                                    Text(
+                                                        text = stringResource(R.string.studio_whisper_edit_captured),
+                                                        style = MaterialTheme.typography.labelLarge,
+                                                        color = BurnishedGold
+                                                    )
+                                                    Spacer(modifier = Modifier.width(4.dp))
+                                                    Icon(
+                                                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                                        contentDescription = null,
+                                                        tint = BurnishedGold,
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -519,12 +640,22 @@ fun CreationStageScreen(
                     }
 
                     AnimatedVisibility(visible = isListening && inputMode == StudioInputMode.TEXT) {
-                        Text(
-                            text = stringResource(R.string.studio_whisper_listening),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = ChampagneShimmer,
-                            modifier = Modifier.padding(top = 8.dp)
-                        )
+                        Row(
+                            modifier = Modifier.padding(top = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            AcousticWaveformBars(
+                                isActive = true,
+                                rmsLevel = voiceRmsLevel,
+                                modifier = Modifier.height(22.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.studio_whisper_listening),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = ChampagneShimmer
+                            )
+                        }
                     }
 
                     val voiceErrorText = permissionDeniedMessage
@@ -548,7 +679,7 @@ fun CreationStageScreen(
                     }
                 }
 
-                // Quick Inspiration Sparks
+                // Quick Inspiration Sparks (with genre tag matching)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -561,7 +692,7 @@ fun CreationStageScreen(
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
-                            text = "شرارات إلهام سريعة",
+                            text = stringResource(R.string.studio_sparks_label),
                             style = MaterialTheme.typography.labelLarge,
                             color = SilverMist
                         )
@@ -575,11 +706,11 @@ fun CreationStageScreen(
                         QUICK_INSPIRATIONS.forEachIndexed { idx, spark ->
                             Surface(
                                 modifier = Modifier
-                                    .widthIn(max = 260.dp)
-                                    .heightIn(min = 48.dp)
+                                    .widthIn(min = 190.dp, max = 250.dp)
                                     .clip(RoundedCornerShape(14.dp))
                                     .clickable(enabled = !isSynthesizing) {
-                                        onPromptChange(spark)
+                                        onPromptChange(spark.prompt)
+                                        onGenreSelect(spark.suggestedGenre)
                                         inputMode = StudioInputMode.TEXT
                                     }
                                     .testTag("spark_chip_$idx"),
@@ -587,14 +718,24 @@ fun CreationStageScreen(
                                 color = MidnightSlate,
                                 border = BorderStroke(1.dp, SoftHairline)
                             ) {
-                                Text(
-                                    text = spark,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = SilverMist,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
-                                )
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = spark.suggestedGenre,
+                                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = BurnishedGold,
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        text = spark.prompt,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = SilverMist,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
                     }
@@ -613,7 +754,7 @@ fun CreationStageScreen(
                             .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        GENRE_OPTIONS.forEach { genre ->
+                        PlaceholderCinemaAiRepository.ALL_GENRES.forEach { genre ->
                             CinematicFilterChip(
                                 label = genre,
                                 selected = selectedGenre == genre,
@@ -624,7 +765,7 @@ fun CreationStageScreen(
                     }
                 }
 
-                // Aspect Ratio Selector
+                // Aspect Ratio Selector with proportional frame preview
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = stringResource(R.string.studio_ratio_label),
@@ -635,14 +776,14 @@ fun CreationStageScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        ASPECT_RATIO_OPTIONS.forEach { ratio ->
-                            CinematicFilterChip(
-                                label = ratio,
-                                selected = selectedAspectRatio == ratio,
-                                onClick = { onAspectRatioSelect(ratio) },
+                        ASPECT_RATIO_OPTIONS.forEach { option ->
+                            AspectRatioCard(
+                                option = option,
+                                selected = selectedAspectRatio == option.value,
+                                onClick = { onAspectRatioSelect(option.value) },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .testTag("ratio_chip_$ratio")
+                                    .testTag("ratio_chip_${option.value}")
                             )
                         }
                     }
@@ -669,30 +810,51 @@ fun CreationStageScreen(
                     enter = fadeIn(),
                     exit = fadeOut()
                 ) {
-                    val stageText = (generationState as? StudioGenerationState.Synthesizing)
-                        ?.stageLabel
+                    val synth = generationState as? StudioGenerationState.Synthesizing
+                    val stageText = synth?.stageLabel
                         ?: stringResource(R.string.studio_synthesizing_title)
-                    GoldenSpotlightCard {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            CircularProgressIndicator(
-                                color = BurnishedGold,
-                                strokeWidth = 3.dp,
-                                modifier = Modifier.size(28.dp)
-                            )
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    text = stringResource(R.string.studio_synthesizing_title),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = ChampagneShimmer
+                    val activeStep = synth?.stepIndex ?: 0
+                    GoldenSpotlightCard(highlighted = true) {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                CircularProgressIndicator(
+                                    color = BurnishedGold,
+                                    strokeWidth = 3.dp,
+                                    modifier = Modifier.size(28.dp)
                                 )
-                                Text(
-                                    text = stageText,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = SilverMist
-                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = stringResource(R.string.studio_synthesizing_title),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = ChampagneShimmer
+                                    )
+                                    Text(
+                                        text = stageText,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = SilverMist
+                                    )
+                                }
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                repeat(3) { index ->
+                                    val barColor by animateColorAsState(
+                                        targetValue = if (index < activeStep) BurnishedGold else CharcoalStage,
+                                        label = "synth_step_$index"
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(4.dp)
+                                            .clip(RoundedCornerShape(4.dp))
+                                            .background(barColor)
+                                    )
+                                }
                             }
                         }
                     }
@@ -706,6 +868,70 @@ fun CreationStageScreen(
                     modifier = Modifier.testTag("generate_production_button")
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun AspectRatioCard(
+    option: AspectRatioOption,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val bgColor by animateColorAsState(
+        targetValue = if (selected) BurnishedGold.copy(alpha = 0.16f) else MidnightSlate,
+        label = "ratio_bg"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) BurnishedGold else SoftHairline,
+        label = "ratio_border"
+    )
+    val frameColor by animateColorAsState(
+        targetValue = if (selected) ChampagneShimmer else SilverMist,
+        label = "ratio_frame"
+    )
+
+    Surface(
+        modifier = modifier
+            .heightIn(min = 68.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(14.dp),
+        color = bgColor,
+        border = BorderStroke(1.dp, borderColor)
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Box(
+                modifier = Modifier.height(22.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(width = option.boxWidth, height = option.boxHeight)
+                        .border(1.5.dp, frameColor, RoundedCornerShape(3.dp))
+                )
+            }
+            LtrContent {
+                Text(
+                    text = option.value,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                    ),
+                    color = if (selected) ChampagneShimmer else IvoryText
+                )
+            }
+            Text(
+                text = stringResource(option.subtitleRes),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (selected) ChampagneShimmer.copy(alpha = 0.85f) else MutedAsh,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }

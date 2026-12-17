@@ -15,35 +15,54 @@
     <string name="studio_mode_whisper">همس صوتي</string>
     <string name="studio_whisper_stage_title">اضغط للهمس بفكرتك السينمائية</string>
     <string name="studio_whisper_stage_hint">تحدّث بحرية وسيتحول صوتك فوراً إلى نص قابل للتعديل والتوليد</string>
+    <string name="studio_whisper_edit_captured">تعديل النص الملتقط</string>
     <string name="studio_prompt_placeholder">مثال: رائد فضاء يعثر على مكتبة أثرية مخفية تحت جليد قمر أوروبا، تحمل سجلات الحضارات المنسية…</string>
+    <string name="studio_clear_prompt">مسح النص</string>
     <string name="studio_whisper_start">همس صوتي</string>
     <string name="studio_whisper_listening">يستمع الاستوديو الآن…</string>
     <string name="studio_whisper_stop">إيقاف الهمس</string>
     <string name="studio_generate_cta">تجسيد ملف الإنتاج</string>
-    <string name="studio_genre_label">الطابع الدرامي (اختياري)</string>
+    <string name="studio_sparks_label">شرارات إلهام سريعة</string>
+    <string name="studio_resume_latest">استئناف آخر مشروع</string>
+    <string name="studio_genre_label">الطابع الدرامي</string>
     <string name="studio_ratio_label">نسبة العرض السينمائي</string>
+    <string name="studio_ratio_cinema">سينمائي عريض</string>
+    <string name="studio_ratio_widescreen">شاشة عريضة</string>
+    <string name="studio_ratio_vertical">عمودي</string>
     <string name="studio_empty_prompt_error">اكتب فكرتك أو اهمس بها أولاً ليبدأ الاستوديو بالتجسيد.</string>
     <string name="studio_mic_denied_error">تم رفض إذن الميكروفون. يمكنك متابعة الكتابة الحرة أو تفعيل الإذن من الإعدادات.</string>
     <string name="studio_speech_unavailable">التعرف الصوتي غير متوفر على هذا الجهاز؛ يمكنك الكتابة الحرة مباشرة.</string>
     <string name="studio_synthesizing_title">جاري صياغة العالم السينمائي…</string>
 
-    <!-- Placeholder AI Notice -->
-    <string name="firebase_ai_notice_title">وضع المعاينة التجريبية (يتطلب تفعيل Firebase)</string>
-    <string name="firebase_ai_notice_body">يعرض التطبيق حالياً نماذج إنتاج تجريبية مبنية على فكرتك؛ لتوليد سيناريوهات وصور حية بالذكاء الاصطناعي يجب تفعيل Firebase AI Logic.</string>
-    <string name="firebase_image_notice">يتطلب توليد اللوحات البصرية الحية بالذكاء الاصطناعي تفعيل Firebase AI Logic. يمكنك إرفاق صورة مرجعية من جهازك أدناه.</string>
+    <!-- Local Preview Notice -->
+    <string name="firebase_ai_notice_title">وضع الاستوديو المحلي (معاينة ذكية)</string>
+    <string name="firebase_ai_notice_body">يعمل التطبيق محلياً دون اتصال بالشبكة لصياغة مسودات إنتاج مبنية على فكرتك؛ يمكنك إرفاق مراجع بصرية من جهازك وتصدير ملفك بأربع صيغ.</string>
+    <string name="firebase_image_notice">التوليد المحلي لا ينشئ صوراً حية حالياً. يمكنك نسخ الموجه البصري أو إرفاق صورة مرجعية من جهازك أدناه.</string>
+    <string name="action_dismiss">إخفاء</string>
 
     <!-- Vault / Projects Library -->
     <string name="vault_title">خزينة الإنتاج المحلية</string>
     <string name="vault_subtitle">مشاريعك المحفوظة بأمان على جهازك</string>
     <string name="vault_search_placeholder">ابحث بعنوان الفيلم أو الفكرة…</string>
+    <string name="vault_clear_search">مسح البحث</string>
+    <string name="vault_filter_all">الكل</string>
+    <string name="vault_sort_label">ترتيب</string>
+    <string name="vault_sort_newest">الأحدث تعديلاً</string>
+    <string name="vault_sort_oldest">الأقدم</string>
+    <string name="vault_sort_title">الأبجدية (أ–ي)</string>
     <string name="vault_empty_title">خزينتك تنتظر أول عمل سينمائي</string>
     <string name="vault_empty_subtitle">عد إلى الاستوديو واهمس بأول فكرة لتحويلها إلى ملف إنتاج متكامل.</string>
+    <string name="vault_no_results_title">لا توجد مشاريع مطابقة</string>
+    <string name="vault_no_results_subtitle">جرّب تعديل كلمة البحث أو إزالة فلتر الطابع الدرامي.</string>
+    <string name="vault_clear_filters">مسح البحث والفلاتر</string>
     <string name="vault_go_to_studio">ابدأ مشروعاً جديداً</string>
     <string name="vault_delete_project">حذف المشروع</string>
     <string name="vault_confirm_delete_title">حذف ملف الإنتاج؟</string>
-    <string name="vault_confirm_delete_msg">سيتم حذف المشروع وجميع مشاهده وشخصياته ولقطاته من الجهاز نهائياً.</string>
+    <string name="vault_confirm_delete_msg">سيتم حذف «%1$s» وجميع مشاهده وشخصياته ولقطاته وصوره المرفقة نهائياً.</string>
+    <string name="vault_deleted_snackbar">تم حذف المشروع وملفاته المرفقة.</string>
     <string name="action_delete">حذف</string>
     <string name="action_cancel">إلغاء</string>
+    <string name="action_close">إغلاق</string>
 
     <!-- Production Bible Tabs -->
     <string name="tab_vision">الرؤية والموسيقى</string>
@@ -52,23 +71,54 @@
     <string name="tab_shots">قائمة اللقطات</string>
 
     <!-- Production Bible Details -->
+    <string name="bible_seed_prompt">البذرة الأصلية للفكرة</string>
     <string name="bible_logline">الجملة المفتاحية (Logline)</string>
     <string name="bible_synopsis">المعالجة الدرامية</string>
     <string name="bible_visual_direction">الرؤية البصرية ولوحة الألوان</string>
+    <string name="bible_color_palette_hint">اضغط على أي لون لنسخ رمزه</string>
     <string name="bible_music_direction">الموسيقى التصويرية وتصميم الصوت</string>
+    <string name="bible_runtime_label">المدة التقديرية</string>
     <string name="bible_share_export">تصدير ومشاركة الملف</string>
     <string name="bible_table_read">قراءة درامية</string>
     <string name="bible_stop_read">إيقاف القراءة</string>
+    <string name="bible_read_speed">سرعة القراءة</string>
+    <string name="bible_copy_scene">نسخ المشهد</string>
+    <string name="bible_copy_prompt">نسخ الموجه</string>
+    <string name="bible_copied_snackbar">تم النسخ إلى الحافظة.</string>
+    <string name="bible_color_copied_snackbar">تم نسخ اللون %1$s</string>
     <string name="bible_expand_scene">تطوير المشهد</string>
-    <string name="bible_expand_prompt_hint">أضف توجيه المخرج (مثلاً: زد التوتر الدرامي وأضف حواراً حاسماً)</string>
+    <string name="bible_expand_prompt_hint">أضف توجيه المخرج (مثلاً: زد التوتر الدرامي، أضف حواراً حاسماً، أو أجواء مطر وليل)</string>
     <string name="bible_expand_submit">تحديث المشهد</string>
     <string name="bible_characters_section">الشخصيات الرئيسية</string>
     <string name="bible_environments_section">البيئات والعوالم</string>
-    <string name="bible_generate_visual">توليد لوحة بصرية (AI)</string>
+    <string name="bible_generate_visual">توليد لوحة بصرية</string>
     <string name="bible_attach_photo">إرفاق مرجع بصري</string>
+    <string name="bible_replace_photo">تغيير الصورة</string>
+    <string name="bible_remove_photo">إزالة الصورة</string>
+    <string name="bible_preview_photo">معاينة الصورة</string>
+    <string name="bible_photo_attached_snackbar">تم حفظ المرجع البصري.</string>
+    <string name="bible_photo_removed_snackbar">تمت إزالة المرجع البصري.</string>
+    <string name="bible_photo_error_snackbar">تعذر قراءة أو حفظ الصورة المختارة.</string>
     <string name="bible_image_prompt_label">موجه اللقطة البصري</string>
     <string name="bible_back">رجوع</string>
     <string name="bible_scenes_count">%1$d مشاهد</string>
     <string name="bible_shots_count">%1$d لقطات</string>
     <string name="bible_characters_count">%1$d شخصيات</string>
+    <string name="bible_shots_summary">إجمالي اللقطات</string>
+    <string name="bible_project_not_found">تعذر العثور على هذا المشروع.</string>
+
+    <!-- Export Sheet -->
+    <string name="export_sheet_title">تصدير ملف الإنتاج</string>
+    <string name="export_sheet_subtitle">اختر الصيغة المناسبة لمشاركة الملف أو أرشفته</string>
+    <string name="export_format_pdf_title">مستند PDF منسّق</string>
+    <string name="export_format_pdf_desc">تصميم تحريري جاهز للطباعة مع لوحة الألوان والمراجع البصرية</string>
+    <string name="export_format_md_title">ملف Markdown</string>
+    <string name="export_format_md_desc">منسّق مع جدول اللقطات لتطبيقات Notion و Obsidian</string>
+    <string name="export_format_fountain_title">سيناريو Fountain</string>
+    <string name="export_format_fountain_desc">صيغة قياسية متوافقة مع برامج كتابة السيناريو الاحترافية</string>
+    <string name="export_format_txt_title">نص عادي</string>
+    <string name="export_format_txt_desc">ملف نصي خفيف قابل للفتح في أي جهاز أو محادثة</string>
+    <string name="export_copy_all_text">نسخ الملف كاملاً كنص</string>
+    <string name="export_error_generic">تعذر إنشاء ملف التصدير.</string>
+    <string name="export_no_app_error">لا يوجد تطبيق مثبت لمشاركة هذا الملف.</string>
 </resources>

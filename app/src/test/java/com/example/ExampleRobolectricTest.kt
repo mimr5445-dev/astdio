@@ -1,16 +1,24 @@
 package com.example
 
 import android.content.Context
+import android.net.Uri
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.ai.PlaceholderCinemaAiRepository
 import com.example.data.ai.VisualGenerationOutcome
 import com.example.data.local.StudioDatabase
 import com.example.data.repository.ProjectRepository
+import com.example.export.ExportFormat
+import com.example.export.ProductionBibleExporter
+import com.example.util.ArabicFormatters
+import java.io.File
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -72,6 +80,113 @@ class ExampleRobolectricTest {
 
             val visualOutcome = aiRepo.requestConceptVisual("test prompt", "16:9")
             assertTrue(visualOutcome is VisualGenerationOutcome.RequiresFirebase)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun `placeholder ai adapts characters and palettes across genres and expands scenes`() = runTest {
+        val aiRepo = PlaceholderCinemaAiRepository()
+        val sciFi = aiRepo.synthesizeProductionBible("مكتبة تحت جليد أوروبا", "خيال علمي", "16:9") {}
+        val noir = aiRepo.synthesizeProductionBible("مكالمات غامضة تحت المطر", "غموض نوار", "2.39:1") {}
+
+        assertNotEquals(sciFi.characters.first().name, noir.characters.first().name)
+        assertNotEquals(sciFi.project.colorPaletteSummary, noir.project.colorPaletteSummary)
+        assertTrue(ArabicFormatters.extractHexColors(sciFi.project.colorPaletteSummary).size >= 3)
+        assertTrue(ArabicFormatters.extractHexColors(noir.project.colorPaletteSummary).size >= 3)
+
+        val expanded = aiRepo.expandScene(sciFi.scenes.first(), sciFi.project.title, "زد التوتر والخطر")
+        assertTrue(expanded.actionDescription.length > sciFi.scenes.first().actionDescription.length)
+        assertTrue(expanded.lightingAndAudioCue.length > sciFi.scenes.first().lightingAndAudioCue.length)
+    }
+
+    @Test
+    fun `replacing removing and deleting project cleans up managed visual files`() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, StudioDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+
+        val sourceOne = File(context.cacheDir, "src_one.jpg").apply { writeBytes(byteArrayOf(1, 2, 3, 4)) }
+        val sourceTwo = File(context.cacheDir, "src_two.jpg").apply { writeBytes(byteArrayOf(5, 6, 7, 8)) }
+
+        try {
+            val aiRepo = PlaceholderCinemaAiRepository()
+            val projectRepo = ProjectRepository(db.studioDao(), context)
+            val draft = aiRepo.synthesizeProductionBible("فكرة اختبار الملفات", "فانتازيا", "16:9") {}
+            val projectId = projectRepo.saveProductionBible(
+                draft.project,
+                draft.characters,
+                draft.environments,
+                draft.scenes,
+                draft.shots
+            )
+            val loaded = projectRepo.observeProductionBible(projectId).first()!!
+            val charId = loaded.characters.first().id
+            val envId = loaded.environments.first().id
+
+            // Attach then replace -> first managed file must be deleted
+            val firstPath = projectRepo.attachCharacterVisual(charId, projectId, Uri.fromFile(sourceOne))
+            assertNotNull(firstPath)
+            assertTrue(File(firstPath!!).exists())
+
+            val secondPath = projectRepo.attachCharacterVisual(charId, projectId, Uri.fromFile(sourceTwo))
+            assertNotNull(secondPath)
+            assertTrue(File(secondPath!!).exists())
+            assertFalse(File(firstPath).exists())
+
+            // Remove visual -> file deleted and column cleared
+            projectRepo.removeCharacterVisual(charId, projectId)
+            assertFalse(File(secondPath).exists())
+            val afterRemove = projectRepo.observeProductionBible(projectId).first()!!
+            assertNull(afterRemove.characters.first { it.id == charId }.localImagePath)
+
+            // Attach environment visual, then delete project -> file deleted
+            val envPath = projectRepo.attachEnvironmentVisual(envId, projectId, Uri.fromFile(sourceOne))
+            assertNotNull(envPath)
+            assertTrue(File(envPath!!).exists())
+
+            projectRepo.deleteProject(projectId)
+            assertFalse(File(envPath).exists())
+            assertNull(projectRepo.observeProductionBible(projectId).first())
+        } finally {
+            sourceOne.delete()
+            sourceTwo.delete()
+            db.close()
+        }
+    }
+
+    @Test
+    fun `exporter creates files for all four formats`() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, StudioDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+
+        try {
+            val aiRepo = PlaceholderCinemaAiRepository()
+            val projectRepo = ProjectRepository(db.studioDao(), context)
+            val draft = aiRepo.synthesizeProductionBible("منارة تستدعي السفن", "فانتازيا", "2.39:1") {}
+            val projectId = projectRepo.saveProductionBible(
+                draft.project,
+                draft.characters,
+                draft.environments,
+                draft.scenes,
+                draft.shots
+            )
+            val bible = projectRepo.observeProductionBible(projectId).first()!!
+
+            ExportFormat.entries.forEach { format ->
+                val exported = ProductionBibleExporter.exportToFile(context, bible, format)
+                assertTrue("Expected file to exist for $format", exported.file.exists())
+                assertTrue("Expected extension ${format.extension}", exported.file.name.endsWith(".${format.extension}"))
+                assertEquals("content", exported.uri.scheme)
+                if (format != ExportFormat.PDF) {
+                    assertTrue(exported.file.readText(Charsets.UTF_8).isNotBlank())
+                }
+                exported.file.delete()
+            }
         } finally {
             db.close()
         }
