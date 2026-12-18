@@ -269,9 +269,6 @@ class ExampleUnitTest {
             out.write(extraGz)
         }
         return file
-        assertTrue(fountain.contains("[[إرشاد الصوت والإضاءة: إضاءة باردة]]"))
-        assertTrue(fountain.endsWith("> النهاية <"))
-        assertFalse(fountain.contains("SCENE 010"))
     }
 
     private fun sampleBible(): FullProductionBible {
