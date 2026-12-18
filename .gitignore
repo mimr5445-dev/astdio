@@ -21,4 +21,6 @@ debug.keystore
 *.keystore
 signing-key-setup/
 dist/
+__pycache__/
+*.py[cod]
 .android-preview/
