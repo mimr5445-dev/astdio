@@ -1,0 +1,34 @@
+name: Inspect Published APKs
+on:
+  push:
+    branches: ['arena/**']
+    paths: ['.github/workflows/inspect-apks.yml']
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Download and inspect v1.0.10 & v1.0.11 APKs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/insp && cd /tmp/insp
+          gh release download v1.0.10 --repo "$GITHUB_REPOSITORY" --pattern "*.apk" --pattern "update-manifest.json"
+          mv update-manifest.json mf10.json
+          gh release download v1.0.11 --repo "$GITHUB_REPOSITORY" --pattern "*.apk" --pattern "*.adpatch" --pattern "update-manifest.json"
+          mv update-manifest.json mf11.json
+          BT="$(ls -1d "${ANDROID_HOME}/build-tools"/* | sort -V | tail -n 1)"
+          emit() {
+            echo "::notice::$1"
+          }
+          emit "V10_PKG: $("$BT/aapt2" dump badging aether-studio-release-v1.0.10.apk | head -n 4 | tr '\n' ' ')"
+          emit "V11_PKG: $("$BT/aapt2" dump badging aether-studio-release-v1.0.11.apk | head -n 4 | tr '\n' ' ')"
+          emit "V10_SIG: $("$BT/apksigner" verify --verbose --print-certs aether-studio-release-v1.0.10.apk | grep -E 'Verified|Signer #1 certificate SHA-256|Signer #1 certificate DN|Signer #1 key' | tr '\n' ' | ')"
+          emit "V11_SIG: $("$BT/apksigner" verify --verbose --print-certs aether-studio-release-v1.0.11.apk | grep -E 'Verified|Signer #1 certificate SHA-256|Signer #1 certificate DN|Signer #1 key' | tr '\n' ' | ')"
+          emit "V10_ALIGN: $("$BT/zipalign" -c 4 aether-studio-release-v1.0.10.apk && echo OK || echo FAIL) / 16K: $("$BT/zipalign" -c -P 16 4 aether-studio-release-v1.0.10.apk && echo OK || echo FAIL)"
+          emit "V11_ALIGN: $("$BT/zipalign" -c 4 aether-studio-release-v1.0.11.apk && echo OK || echo FAIL) / 16K: $("$BT/zipalign" -c -P 16 4 aether-studio-release-v1.0.11.apk && echo OK || echo FAIL)"
+          emit "V11_FLAGS: $("$BT/aapt2" dump xmltree aether-studio-release-v1.0.11.apk --file AndroidManifest.xml | grep -E 'testOnly|debuggable|extractNativeLibs|versionCode|versionName|compileSdk' | tr -s ' ' | tr '\n' ' | ')"
+          emit "V11_DEX_SO: $(unzip -l aether-studio-release-v1.0.11.apk | grep -E 'classes.*\.dex|resources\.arsc|\.so$' | tr -s ' ' | tr '\n' ' | ')"
+          emit "MF11: $(tr -d '\n' < mf11.json | tr -s ' ')"
+          emit "SHA10: $(sha256sum aether-studio-release-v1.0.10.apk) | SHA11: $(sha256sum aether-studio-release-v1.0.11.apk)"
