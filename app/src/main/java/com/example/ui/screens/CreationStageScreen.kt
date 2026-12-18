@@ -82,6 +82,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.example.BuildConfig
 import com.example.R
 import com.example.data.ai.PlaceholderCinemaAiRepository
 import com.example.data.local.FilmProjectEntity
@@ -274,27 +275,48 @@ fun CreationStageScreen(
                         .padding(horizontal = 24.dp, vertical = 18.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = BurnishedGold.copy(alpha = 0.16f),
-                        border = BorderStroke(1.dp, GoldHairline)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = BurnishedGold.copy(alpha = 0.16f),
+                            border = BorderStroke(1.dp, GoldHairline)
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.MovieCreation,
-                                contentDescription = null,
-                                tint = BurnishedGold,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Text(
-                                text = stringResource(R.string.studio_badge),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = ChampagneShimmer
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.MovieCreation,
+                                    contentDescription = null,
+                                    tint = BurnishedGold,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.studio_badge),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = ChampagneShimmer
+                                )
+                            }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MidnightSlate.copy(alpha = 0.78f),
+                            border = BorderStroke(1.dp, GoldHairline)
+                        ) {
+                            LtrContent {
+                                Text(
+                                    text = "v${BuildConfig.VERSION_NAME}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = BurnishedGold,
+                                    modifier = Modifier
+                                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                                        .testTag("studio_version_badge")
+                                )
+                            }
                         }
                     }
                     Text(
