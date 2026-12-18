@@ -136,7 +136,7 @@ object DeltaPatcher {
                                             ).toInt()
                                             val overlapEnd = min(
                                                 chunk.toLong(),
-                                                oldLen - oldPos
+                                                max(0L, oldLen - oldPos)
                                             ).toInt().coerceAtLeast(overlapStart)
                                             val overlapCount = overlapEnd - overlapStart
 

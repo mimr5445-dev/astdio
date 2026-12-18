@@ -161,6 +161,11 @@
     <string name="updates_ready_full_body">تم تحميل التحديث والتحقق من سلامته بنجاح. سيُثبَّت فوق تطبيقك دون حذف أي مشروع.</string>
     <string name="updates_install_permission_hint">فعّل خيار «السماح من هذا المصدر» مرة واحدة ليتمكن التطبيق من فتح شاشة التثبيت.</string>
     <string name="updates_install_now">تثبيت التحديث الآن</string>
+    <string name="updates_installing_session">جاري تجهيز التثبيت عبر النظام…</string>
+    <string name="updates_install_confirm_again">فتح نافذة تأكيد التثبيت</string>
+    <string name="updates_install_fallback">فتح عبر مثبّت الملفات (بديل)</string>
+    <string name="updates_install_failed_title">لم يكتمل التثبيت</string>
+    <string name="updates_copy_error">نسخ تفاصيل الخطأ</string>
     <string name="updates_allow_install">السماح بتثبيت التحديثات</string>
     <string name="updates_private_repo_title">المستودع خاص أو يتطلب إذن قراءة</string>
     <string name="updates_private_repo_body">اجعل المستودع عاماً (أو خصّص مستودعاً عاماً للإصدارات)، أو أدخل رمز وصول للقراءة فقط محلياً في إعدادات المصدر أدناه، أو افتح صفحة الإصدارات في المتصفح.</string>

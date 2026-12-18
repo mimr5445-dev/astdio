@@ -56,7 +56,12 @@ class AppUpdateManager(private val appContext: Context) {
 
     private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
+    // Store staged APKs in filesDir (not cacheDir) so Android's freeStorage() cache pruner
+    // never evicts the APK while PackageInstaller is staging a self-update.
     val updatesDir: File
+        get() = File(appContext.filesDir, UPDATES_DIR_NAME)
+
+    private val legacyCacheDir: File
         get() = File(appContext.cacheDir, UPDATES_DIR_NAME)
 
     fun getConfiguredRepo(): String =
@@ -89,24 +94,119 @@ class AppUpdateManager(private val appContext: Context) {
         "https://github.com/${repo.trim().ifBlank { DEFAULT_REPO }}/releases"
 
     fun getCachedUpdatesSizeBytes(): Long {
-        val dir = updatesDir
-        if (!dir.isDirectory) return 0L
-        return dir.listFiles()?.filter { it.isFile }?.sumOf { it.length() } ?: 0L
+        val current = updatesDir.listFiles()?.filter { it.isFile }?.sumOf { it.length() } ?: 0L
+        val legacy = legacyCacheDir.listFiles()?.filter { it.isFile }?.sumOf { it.length() } ?: 0L
+        return current + legacy
     }
 
     fun clearCachedUpdates(): Long {
-        val dir = updatesDir
-        if (!dir.isDirectory) return 0L
         var freed = 0L
-        dir.listFiles()?.forEach { file ->
-            if (file.isFile) {
-                val len = file.length()
-                if (runCatching { file.delete() }.getOrDefault(false)) {
-                    freed += len
+        listOf(updatesDir, legacyCacheDir).forEach { dir ->
+            if (dir.isDirectory) {
+                dir.listFiles()?.forEach { file ->
+                    if (file.isFile) {
+                        val len = file.length()
+                        if (runCatching { file.delete() }.getOrDefault(false)) {
+                            freed += len
+                        }
+                    }
                 }
             }
         }
         return freed
+    }
+
+    /**
+     * Deletes legacy `cacheDir/updates/` leftovers and any staged APK whose versionCode is
+     * already at or below the currently installed version (e.g., right after an update succeeds).
+     */
+    fun cleanupInstalledAndLegacyUpdates() {
+        runCatching {
+            if (legacyCacheDir.isDirectory) {
+                legacyCacheDir.deleteRecursively()
+            }
+            val currentVc = BuildConfig.VERSION_CODE
+            val versionRegex = Regex("^update_v(\\d+)\\.apk$")
+            updatesDir.listFiles()?.forEach { file ->
+                if (!file.isFile) return@forEach
+                if (file.name.endsWith(".part") || file.name.endsWith(".adpatch")) {
+                    file.delete()
+                } else {
+                    val vc = versionRegex.matchEntire(file.name)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                    if (vc != null && vc <= currentVc) {
+                        file.delete()
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Verifies the APK archive's package name, versionCode, and signing certificate (when
+     * readable by PackageManager) before committing a [PackageInstaller] session.
+     * Returns `null` when valid, or an Arabic explanation if incompatible/corrupt.
+     */
+    fun verifyArchiveBeforeInstall(apkFile: File, installedInfo: InstalledAppInfo): String? {
+        if (!apkFile.isFile || apkFile.length() <= 0L) {
+            return "ملف التحديث غير موجود. امسح الملفات المؤقتة وأعد التحميل."
+        }
+        val pm = appContext.packageManager
+        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            @Suppress("DEPRECATION")
+            PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES
+        } else {
+            @Suppress("DEPRECATION")
+            PackageManager.GET_SIGNATURES
+        }
+        val archiveInfo = runCatching {
+            pm.getPackageArchiveInfo(apkFile.absolutePath, flags)
+        }.getOrNull() ?: return "تعذر قراءة بيانات ملف التحديث (قد يكون الملف تالفاً أو ناقصاً)."
+
+        if (archiveInfo.packageName != appContext.packageName) {
+            return "معرّف الحزمة داخل ملف التحديث لا يطابق التطبيق الحالي (${archiveInfo.packageName})."
+        }
+
+        val archiveVersionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            archiveInfo.longVersionCode
+        } else {
+            @Suppress("DEPRECATION")
+            archiveInfo.versionCode.toLong()
+        }
+        if (archiveVersionCode < installedInfo.versionCode.toLong()) {
+            return "إصدار الملف ($archiveVersionCode) أقدم من الإصدار المثبّت حالياً (${installedInfo.versionCode})."
+        }
+
+        val installedCert = installedInfo.signingCertSha256
+        if (!installedCert.isNullOrBlank()) {
+            val archiveCertBytes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val signingInfo = archiveInfo.signingInfo
+                val sigs = when {
+                    signingInfo == null -> {
+                        @Suppress("DEPRECATION")
+                        archiveInfo.signatures
+                    }
+                    signingInfo.hasMultipleSigners() -> signingInfo.apkContentsSigners
+                    else -> signingInfo.signingCertificateHistory
+                }
+                sigs?.firstOrNull()?.toByteArray()
+            } else {
+                @Suppress("DEPRECATION")
+                archiveInfo.signatures?.firstOrNull()?.toByteArray()
+            }
+            if (archiveCertBytes != null) {
+                val archiveCertSha = runCatching {
+                    MessageDigest.getInstance("SHA-256").digest(archiveCertBytes)
+                        .joinToString(":") { String.format(Locale.US, "%02X", it.toInt() and 0xFF) }
+                }.getOrNull()
+                if (!archiveCertSha.isNullOrBlank() &&
+                    UpdateManifest.normalizeFingerprint(archiveCertSha) !=
+                    UpdateManifest.normalizeFingerprint(installedCert)
+                ) {
+                    return "بصمة توقيع ملف التحديث تختلف عن النسخة المثبّتة حالياً."
+                }
+            }
+        }
+        return null
     }
 
     fun buildInstallUri(apkFile: File): Uri =
@@ -239,8 +339,9 @@ class AppUpdateManager(private val appContext: Context) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: IOException) {
+                val detail = e.javaClass.simpleName + (e.message?.let { ": $it" }.orEmpty())
                 UpdateCheckResult.Error(
-                    message = "تعذر الاتصال بخادم التحديثات. تحقق من اتصالك بالإنترنت.",
+                    message = "تعذر الاتصال بخادم التحديثات. تحقق من اتصالك بالإنترنت. ($detail)",
                     releasesPageUrl = pageUrl
                 )
             } catch (e: Exception) {

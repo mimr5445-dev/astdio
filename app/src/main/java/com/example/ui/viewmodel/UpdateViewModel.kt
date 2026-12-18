@@ -1,11 +1,14 @@
 package com.example.ui.viewmodel
 
 import android.app.Application
+import android.content.Intent
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.update.ApkSessionInstaller
 import com.example.update.AppUpdateManager
 import com.example.update.DeltaPatchInfo
+import com.example.update.InstallEvent
 import com.example.update.InstalledAppInfo
 import com.example.update.PreparedUpdate
 import com.example.update.UpdateCheckResult
@@ -42,7 +45,14 @@ sealed interface UpdateUiState {
     ) : UpdateUiState
     data class Verifying(val manifest: UpdateManifest) : UpdateUiState
     data class Patching(val manifest: UpdateManifest, val progress: Float) : UpdateUiState
-    data class ReadyToInstall(val prepared: PreparedUpdate) : UpdateUiState
+    data class ReadyToInstall(
+        val prepared: PreparedUpdate,
+        val isInstalling: Boolean = false,
+        val pendingConfirmIntent: Intent? = null,
+        val confirmLaunchNonce: Int = 0,
+        val installError: String? = null,
+        val installErrorDetail: String? = null
+    ) : UpdateUiState
     data class AuthRequired(val releasesPageUrl: String) : UpdateUiState
     data class Error(val message: String, val releasesPageUrl: String) : UpdateUiState
 }
@@ -84,6 +94,7 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
 
     init {
         viewModelScope.launch {
+            withContext(Dispatchers.IO) { manager.cleanupInstalledAndLegacyUpdates() }
             val info = manager.inspectInstalledApp()
             _installedInfo.value = info
             refreshCacheSize()
@@ -91,13 +102,49 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
                 checkForUpdates(silent = true)
             }
         }
+
+        viewModelScope.launch {
+            ApkSessionInstaller.events.collect { event ->
+                val current = _uiState.value as? UpdateUiState.ReadyToInstall ?: return@collect
+                when (event) {
+                    is InstallEvent.PendingUserAction -> {
+                        _uiState.value = current.copy(
+                            isInstalling = true,
+                            pendingConfirmIntent = event.confirmIntent,
+                            confirmLaunchNonce = current.confirmLaunchNonce + 1,
+                            installError = null,
+                            installErrorDetail = null
+                        )
+                    }
+                    is InstallEvent.Succeeded -> {
+                        _uiState.value = current.copy(
+                            isInstalling = false,
+                            pendingConfirmIntent = null,
+                            installError = null,
+                            installErrorDetail = null
+                        )
+                        _statusMessage.value = "تم تثبيت التحديث بنجاح."
+                    }
+                    is InstallEvent.Failed -> {
+                        _uiState.value = current.copy(
+                            isInstalling = false,
+                            pendingConfirmIntent = null,
+                            installError = event.userMessage,
+                            installErrorDetail = event.rawDetail
+                        )
+                    }
+                }
+            }
+        }
     }
 
     fun checkForUpdates(silent: Boolean = false) {
-        if (_uiState.value is UpdateUiState.Checking ||
-            _uiState.value is UpdateUiState.Downloading ||
-            _uiState.value is UpdateUiState.Patching ||
-            _uiState.value is UpdateUiState.Verifying
+        val state = _uiState.value
+        if (state is UpdateUiState.Checking ||
+            state is UpdateUiState.Downloading ||
+            state is UpdateUiState.Patching ||
+            state is UpdateUiState.Verifying ||
+            (state is UpdateUiState.ReadyToInstall && state.isInstalling)
         ) {
             return
         }
@@ -127,7 +174,11 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
                 is UpdateCheckResult.UpToDate -> {
                     lastAvailableState = null
                     if (!silent || _uiState.value is UpdateUiState.Idle) {
-                        _uiState.value = if (silent) UpdateUiState.Idle else UpdateUiState.UpToDate(result.latestVersionName)
+                        _uiState.value = if (silent) {
+                            UpdateUiState.Idle
+                        } else {
+                            UpdateUiState.UpToDate(result.latestVersionName)
+                        }
                     }
                 }
                 UpdateCheckResult.NoReleasesYet -> {
@@ -182,7 +233,7 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
                     }
                 )
                 refreshCacheSize()
-                _uiState.value = UpdateUiState.ReadyToInstall(prepared)
+                _uiState.value = UpdateUiState.ReadyToInstall(prepared = prepared)
             } catch (e: CancellationException) {
                 refreshCacheSize()
                 _uiState.value = lastAvailableState ?: UpdateUiState.Idle
@@ -195,6 +246,66 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
                 )
             }
         }
+    }
+
+    fun startSessionInstall() {
+        val current = _uiState.value as? UpdateUiState.ReadyToInstall ?: return
+        if (current.isInstalling && current.pendingConfirmIntent != null) {
+            // Re-emit the pending OS confirmation dialog if the user tapped Install again.
+            _uiState.value = current.copy(confirmLaunchNonce = current.confirmLaunchNonce + 1)
+            return
+        }
+        if (current.isInstalling) return
+
+        activeJob?.cancel()
+        activeJob = viewModelScope.launch {
+            _uiState.value = current.copy(
+                isInstalling = true,
+                pendingConfirmIntent = null,
+                installError = null,
+                installErrorDetail = null
+            )
+            try {
+                val installed = _installedInfo.value ?: manager.inspectInstalledApp().also {
+                    _installedInfo.value = it
+                }
+                val archiveError = withContext(Dispatchers.IO) {
+                    manager.verifyArchiveBeforeInstall(current.prepared.apkFile, installed)
+                }
+                if (archiveError != null) {
+                    _uiState.value = current.copy(
+                        isInstalling = false,
+                        installError = archiveError,
+                        installErrorDetail = "ARCHIVE_PRECHECK_FAILED"
+                    )
+                    return@launch
+                }
+
+                ApkSessionInstaller.stageAndCommit(
+                    appContext = getApplication(),
+                    apkFile = current.prepared.apkFile,
+                    versionName = current.prepared.versionName
+                )
+            } catch (e: CancellationException) {
+                _uiState.value = current.copy(isInstalling = false)
+                throw e
+            } catch (e: Exception) {
+                _uiState.value = current.copy(
+                    isInstalling = false,
+                    installError = "تعذر بدء جلسة التثبيت عبر النظام.",
+                    installErrorDetail = "${e.javaClass.simpleName}: ${e.localizedMessage.orEmpty()}"
+                )
+            }
+        }
+    }
+
+    fun onConfirmIntentLaunchFailed(error: Throwable) {
+        val current = _uiState.value as? UpdateUiState.ReadyToInstall ?: return
+        _uiState.value = current.copy(
+            isInstalling = false,
+            installError = "تعذر فتح نافذة تأكيد التثبيت.",
+            installErrorDetail = "${error.javaClass.simpleName}: ${error.localizedMessage.orEmpty()}"
+        )
     }
 
     fun cancelActiveOperation() {

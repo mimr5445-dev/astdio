@@ -277,17 +277,34 @@ class ExampleRobolectricTest {
     }
 
     @Test
-    fun `update manager measures and clears updates cache`() {
+    fun `update manager measures clears legacy cache and cleans installed apks`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val manager = AppUpdateManager(context)
+        assertTrue(manager.updatesDir.absolutePath.contains(context.filesDir.absolutePath))
         manager.updatesDir.mkdirs()
         val fakeApk = File(manager.updatesDir, "update_v2.apk").apply { writeBytes(ByteArray(128)) }
+        val staleInstalled = File(manager.updatesDir, "update_v1.apk").apply { writeBytes(ByteArray(64)) }
+        val legacyDir = File(context.cacheDir, "updates").apply { mkdirs() }
+        val legacyApk = File(legacyDir, "update_v1.apk").apply { writeBytes(ByteArray(32)) }
 
-        assertTrue(manager.getCachedUpdatesSizeBytes() >= 128L)
+        assertTrue(manager.getCachedUpdatesSizeBytes() >= 224L)
+
+        manager.cleanupInstalledAndLegacyUpdates()
+        assertFalse(staleInstalled.exists())
+        assertFalse(legacyApk.exists())
+        assertTrue(fakeApk.exists())
 
         val freed = manager.clearCachedUpdates()
         assertTrue(freed >= 128L)
         assertFalse(fakeApk.exists())
         assertEquals(0L, manager.getCachedUpdatesSizeBytes())
+
+        val (conflictMsg, conflictDetail) = com.example.update.ApkSessionInstaller.describeFailure(
+            android.content.pm.PackageInstaller.STATUS_FAILURE_CONFLICT,
+            "INSTALL_FAILED_UPDATE_INCOMPATIBLE"
+        )
+        assertTrue(conflictMsg.isNotBlank())
+        assertTrue(conflictDetail!!.contains("STATUS_FAILURE_CONFLICT"))
+        assertTrue(conflictDetail.contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE"))
     }
 }

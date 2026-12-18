@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -64,6 +65,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -125,6 +127,8 @@ fun UpdatesScreen(
     releasesPageUrl: () -> String,
     onCheckForUpdates: () -> Unit,
     onStartDownload: (useDeltaIfAvailable: Boolean) -> Unit,
+    onStartSessionInstall: () -> Unit,
+    onConfirmIntentLaunchFailed: (Throwable) -> Unit,
     onCancelOperation: () -> Unit,
     onSaveSource: (repo: String, token: String?) -> Unit,
     onClearToken: () -> Unit,
@@ -176,7 +180,32 @@ fun UpdatesScreen(
         }
     }
 
-    val launchApkInstaller: (File) -> Unit = { apkFile ->
+    val readyState = uiState as? UpdateUiState.ReadyToInstall
+    LaunchedEffect(readyState?.confirmLaunchNonce, readyState?.pendingConfirmIntent) {
+        val confirm = readyState?.pendingConfirmIntent ?: return@LaunchedEffect
+        if (readyState.confirmLaunchNonce <= 0) return@LaunchedEffect
+        runCatching {
+            val launch = Intent(confirm).apply {
+                if (context !is android.app.Activity) {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            }
+            context.startActivity(launch)
+        }.onFailure { err ->
+            onConfirmIntentLaunchFailed(err)
+        }
+    }
+
+    val startPrimaryInstall: () -> Unit = {
+        canInstall = canRequestPackageInstalls()
+        if (!canInstall) {
+            openInstallPermissionSettings()
+        } else {
+            onStartSessionInstall()
+        }
+    }
+
+    val launchFallbackInstaller: (File) -> Unit = { apkFile ->
         canInstall = canRequestPackageInstalls()
         if (!canInstall) {
             openInstallPermissionSettings()
@@ -185,7 +214,11 @@ fun UpdatesScreen(
                 val uri = buildInstallUri(apkFile)
                 val intent = Intent(Intent.ACTION_VIEW).apply {
                     setDataAndType(uri, "application/vnd.android.package-archive")
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                    clipData = ClipData.newRawUri(null, uri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    if (context !is android.app.Activity) {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
                 }
                 context.startActivity(intent)
             }.isSuccess
@@ -872,16 +905,118 @@ fun UpdatesScreen(
                                 }
                             }
 
+                            if (uiState.isInstalling && uiState.pendingConfirmIntent == null) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    CircularProgressIndicator(
+                                        color = BurnishedGold,
+                                        strokeWidth = 2.5.dp,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.updates_installing_session),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = ChampagneShimmer
+                                    )
+                                }
+                            }
+
+                            if (!uiState.installError.isNullOrBlank()) {
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = DeepCrimson,
+                                    border = BorderStroke(1.dp, CrimsonDrama)
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.ErrorOutline,
+                                                contentDescription = null,
+                                                tint = CrimsonDrama,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Text(
+                                                text = stringResource(R.string.updates_install_failed_title),
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = IvoryText
+                                            )
+                                        }
+                                        Text(
+                                            text = uiState.installError,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = IvoryText
+                                        )
+                                        val detail = uiState.installErrorDetail
+                                        if (!detail.isNullOrBlank()) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .background(ObsidianVoid.copy(alpha = 0.55f))
+                                                    .clickable {
+                                                        clipboard.setText(AnnotatedString(detail))
+                                                        onShowMessage(copiedMsg)
+                                                    }
+                                                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                Box(modifier = Modifier.weight(1f)) {
+                                                    LtrContent {
+                                                        Text(
+                                                            text = detail,
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = SilverMist
+                                                        )
+                                                    }
+                                                }
+                                                Icon(
+                                                    imageVector = Icons.Rounded.ContentCopy,
+                                                    contentDescription = stringResource(R.string.updates_copy_error),
+                                                    tint = SilverMist,
+                                                    modifier = Modifier.size(14.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
                             GoldPrimaryButton(
-                                text = if (canInstall) {
-                                    stringResource(R.string.updates_install_now)
-                                } else {
-                                    stringResource(R.string.updates_allow_install)
+                                text = when {
+                                    !canInstall -> stringResource(R.string.updates_allow_install)
+                                    uiState.pendingConfirmIntent != null -> stringResource(R.string.updates_install_confirm_again)
+                                    uiState.isInstalling -> stringResource(R.string.updates_installing_session)
+                                    else -> stringResource(R.string.updates_install_now)
                                 },
-                                onClick = { launchApkInstaller(prepared.apkFile) },
+                                enabled = !uiState.isInstalling || uiState.pendingConfirmIntent != null || !canInstall,
+                                onClick = startPrimaryInstall,
                                 icon = if (canInstall) Icons.Rounded.InstallMobile else Icons.Rounded.Settings,
                                 modifier = Modifier.testTag("updates_install_btn")
                             )
+
+                            if (canInstall) {
+                                TextButton(
+                                    onClick = { launchFallbackInstaller(prepared.apkFile) },
+                                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.updates_install_fallback),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = SilverMist
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -958,6 +1093,22 @@ fun UpdatesScreen(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
+                            }
+                            TextButton(
+                                onClick = onCheckForUpdates,
+                                modifier = Modifier.align(Alignment.CenterHorizontally)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Refresh,
+                                    contentDescription = null,
+                                    tint = BurnishedGold,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = stringResource(R.string.updates_recheck),
+                                    color = ChampagneShimmer
+                                )
                             }
                         }
                     }

@@ -4,6 +4,9 @@
         name="exports"
         path="exports/" />
     <cache-path
+        name="updates_cache"
+        path="updates/" />
+    <files-path
         name="updates"
         path="updates/" />
 </paths>

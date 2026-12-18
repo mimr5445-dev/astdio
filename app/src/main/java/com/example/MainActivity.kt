@@ -436,6 +436,8 @@ fun AetherStudioApp(
                             releasesPageUrl = updateViewModel::releasesPageUrl,
                             onCheckForUpdates = { updateViewModel.checkForUpdates(silent = false) },
                             onStartDownload = updateViewModel::startUpdateDownload,
+                            onStartSessionInstall = updateViewModel::startSessionInstall,
+                            onConfirmIntentLaunchFailed = updateViewModel::onConfirmIntentLaunchFailed,
                             onCancelOperation = updateViewModel::cancelActiveOperation,
                             onSaveSource = updateViewModel::saveUpdateSource,
                             onClearToken = updateViewModel::clearAccessToken,
