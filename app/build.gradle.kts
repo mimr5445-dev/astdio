@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.aethercinema.xkrvqm"
     minSdk = 24
     targetSdk = 36
-    versionCode = 1
-    versionName = "1.0"
+    versionCode = providers.environmentVariable("APP_VERSION_CODE").orNull?.toIntOrNull() ?: 1
+    versionName = providers.environmentVariable("APP_VERSION_NAME").orNull?.takeIf { it.isNotBlank() } ?: "1.0.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -62,6 +62,10 @@ android {
   buildFeatures {
     compose = true
     buildConfig = true
+  }
+  packaging {
+    // Keep classes.dex uncompressed so binary delta patches stay tiny when Kotlin code changes.
+    dex { useLegacyPackaging = false }
   }
   testOptions { unitTests { isIncludeAndroidResources = true } }
   dependenciesInfo {

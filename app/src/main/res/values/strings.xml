@@ -5,6 +5,7 @@
     <!-- Navigation -->
     <string name="nav_studio">الاستوديو</string>
     <string name="nav_vault">الخزينة</string>
+    <string name="nav_updates">التحديثات</string>
 
     <!-- Studio / Creation Screen -->
     <string name="studio_badge">استوديو الإخراج الشخصي</string>
@@ -121,4 +122,62 @@
     <string name="export_copy_all_text">نسخ الملف كاملاً كنص</string>
     <string name="export_error_generic">تعذر إنشاء ملف التصدير.</string>
     <string name="export_no_app_error">لا يوجد تطبيق مثبت لمشاركة هذا الملف.</string>
+
+    <!-- Updates Screen -->
+    <string name="updates_title">التحديثات</string>
+    <string name="updates_subtitle">حمّل التحديثات مباشرة فوق التطبيق مع حفظ جميع مشاريعك</string>
+    <string name="updates_current_version">الإصدار المثبّت حالياً</string>
+    <string name="updates_channel_release">توقيع موحّد</string>
+    <string name="updates_channel_debug">نسخة تطوير</string>
+    <string name="updates_signing_fingerprint">بصمة شهادة التوقيع (SHA-256)</string>
+    <string name="updates_copy_fingerprint">نسخ البصمة</string>
+    <string name="updates_last_checked">آخر فحص: %1$s</string>
+    <string name="updates_never_checked">لم يتم الفحص بعد</string>
+    <string name="updates_idle_title">جاهز لفحص التحديثات</string>
+    <string name="updates_idle_body">عند توفر إصدار جديد سيحاول التطبيق تحميل ملف الفرق الصغير فقط (Delta) ودمجه محلياً مع النسخة المثبّتة بدلاً من إعادة تحميل التطبيق كاملاً.</string>
+    <string name="updates_check_now">التحقق من التحديثات</string>
+    <string name="updates_recheck">فحص مجدداً</string>
+    <string name="updates_checking_title">جاري البحث عن إصدار جديد…</string>
+    <string name="updates_up_to_date_title">لديك أحدث إصدار بالفعل</string>
+    <string name="updates_up_to_date_body">تطبيقك محدّث بالكامل ولا توجد إصدارات أحدث حالياً.</string>
+    <string name="updates_no_releases_title">لا توجد إصدارات تحديث منشورة بعد</string>
+    <string name="updates_no_releases_body">لم يُنشر أي ملف تحديث رسمي (update-manifest.json) بعد في هذا المستودع.</string>
+    <string name="updates_available_badge">إصدار جديد متاح</string>
+    <string name="updates_delta_badge_title">تحديث جزئي ذكي متاح</string>
+    <string name="updates_delta_savings">حجم التحميل: %1$s بدلاً من %2$s (توفير %3$d%%)</string>
+    <string name="updates_full_package_note">سيتم تحميل حزمة التحديث الكاملة (%1$s) وتثبيتها مباشرة فوق تطبيقك مع الاحتفاظ بجميع بياناتك.</string>
+    <string name="updates_signature_mismatch_warning">تنبيه: التوقيع الرقمي لهذا الإصدار يختلف عن النسخة المثبّتة حالياً. لن يسمح أندرويد بالتثبيت فوق التطبيق دون حذف النسخة القديمة أولاً.</string>
+    <string name="updates_release_notes">ما الجديد في هذا الإصدار</string>
+    <string name="updates_download_delta_cta">تحميل التحديث الجزئي (%1$s)</string>
+    <string name="updates_download_full_cta">تحميل التحديث (%1$s)</string>
+    <string name="updates_download_full_instead">تحميل الحزمة الكاملة بدلاً من ذلك (%1$s)</string>
+    <string name="updates_downloading_delta">جاري تحميل التحديث الجزئي %1$s…</string>
+    <string name="updates_downloading_full">جاري تحميل الإصدار %1$s…</string>
+    <string name="updates_verifying">جاري التحقق من سلامة الملف (SHA-256)…</string>
+    <string name="updates_patching_title">جاري دمج التحديث محلياً…</string>
+    <string name="updates_patching_body">يُعاد بناء حزمة الإصدار الجديد الموقّعة باستخدام نسختك المثبّتة حالياً.</string>
+    <string name="updates_ready_title">الإصدار %1$s جاهز للتثبيت</string>
+    <string name="updates_ready_delta_body">تم دمج التحديث الجزئي والتحقق من سلامته بنجاح. سيُثبَّت فوق تطبيقك دون حذف أي مشروع.</string>
+    <string name="updates_ready_full_body">تم تحميل التحديث والتحقق من سلامته بنجاح. سيُثبَّت فوق تطبيقك دون حذف أي مشروع.</string>
+    <string name="updates_install_permission_hint">فعّل خيار «السماح من هذا المصدر» مرة واحدة ليتمكن التطبيق من فتح شاشة التثبيت.</string>
+    <string name="updates_install_now">تثبيت التحديث الآن</string>
+    <string name="updates_allow_install">السماح بتثبيت التحديثات</string>
+    <string name="updates_private_repo_title">المستودع خاص أو يتطلب إذن قراءة</string>
+    <string name="updates_private_repo_body">اجعل المستودع عاماً (أو خصّص مستودعاً عاماً للإصدارات)، أو أدخل رمز وصول للقراءة فقط محلياً في إعدادات المصدر أدناه، أو افتح صفحة الإصدارات في المتصفح.</string>
+    <string name="updates_configure_source">إعداد المصدر</string>
+    <string name="updates_open_browser">فتح في المتصفح</string>
+    <string name="updates_error_title">تعذر إكمال التحديث</string>
+    <string name="updates_retry">إعادة المحاولة</string>
+    <string name="updates_source_title">مصدر التحديثات (GitHub)</string>
+    <string name="updates_repo_label">المستودع (owner/repo)</string>
+    <string name="updates_token_label">رمز وصول للقراءة فقط (اختياري)</string>
+    <string name="updates_token_saved_label">رمز الوصول محفوظ (اتركه فارغاً للإبقاء)</string>
+    <string name="updates_token_hint">غير مطلوب للمستودع العام. يُحفظ محلياً على جهازك فقط للمستودعات الخاصة.</string>
+    <string name="updates_save_and_check">حفظ وفحص</string>
+    <string name="updates_clear_token">حذف الرمز</string>
+    <string name="updates_cache_label">ملفات التحديث المؤقتة</string>
+    <string name="updates_clear_cache">مسح</string>
+    <string name="updates_how_it_works">كيف تعمل التحديثات؟\nتوقّع جميع الإصدارات الرسمية بنفس الشهادة الدائمة، فيسمح أندرويد بترقية التطبيق فوق نفسه مع بقاء مشاريعك وصورك محفوظة. وعند تطابق نسختك مع آخر 3 إصدارات سابقة، يُحمَّل ملف الفرق الصغير فقط (Delta) ويُتحقق منه بـ SHA-256 قبل التثبيت.</string>
+    <string name="updates_no_browser_error">لا يوجد متصفح متاح لفتح الرابط.</string>
+    <string name="updates_install_launch_error">تعذر فتح مثبّت الحزم لتثبيت هذا الملف.</string>
 </resources>

@@ -190,4 +190,18 @@ object ArabicFormatters {
 
         return chunks
     }
+
+    fun formatBytes(bytes: Long): String {
+        val safe = bytes.coerceAtLeast(0L)
+        return when {
+            safe >= 1_048_576L -> String.format(Locale.US, "%.1f MB", safe / 1_048_576.0)
+            safe >= 1_024L -> String.format(Locale.US, "%.0f KB", safe / 1_024.0)
+            else -> "$safe B"
+        }
+    }
+
+    fun formatSavingsPercent(patchBytes: Long, fullBytes: Long): Int {
+        if (fullBytes <= 0L || patchBytes >= fullBytes) return 0
+        return (((fullBytes - patchBytes) * 100.0) / fullBytes).toInt().coerceIn(0, 99)
+    }
 }

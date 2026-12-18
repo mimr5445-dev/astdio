@@ -10,6 +10,8 @@ import com.example.data.local.StudioDatabase
 import com.example.data.repository.ProjectRepository
 import com.example.export.ExportFormat
 import com.example.export.ProductionBibleExporter
+import com.example.update.AppUpdateManager
+import com.example.update.UpdateManifest
 import com.example.util.ArabicFormatters
 import java.io.File
 import kotlinx.coroutines.flow.first
@@ -209,5 +211,76 @@ class ExampleRobolectricTest {
         } finally {
             db.close()
         }
+    }
+
+    @Test
+    fun `update manifest parses patches and matches installed apk sha`() {
+        val json = """
+            {
+              "schemaVersion": 1,
+              "versionCode": 4,
+              "versionName": "1.0.4",
+              "tag": "v1.0.4",
+              "releaseNotes": "تحسينات وتحديثات",
+              "publishedAt": "2026-12-17T00:00:00Z",
+              "signingCertSha256": "AA:BB:CC:DD",
+              "apk": {
+                "fileName": "aether-studio-release-v1.0.4.apk",
+                "sizeBytes": 20000000,
+                "sha256": "targetsha",
+                "downloadUrl": "https://example.com/v4.apk"
+              },
+              "patches": [
+                {
+                  "fromVersionCode": 2,
+                  "fromVersionName": "1.0.2",
+                  "fromSha256": "sha_v2",
+                  "fileName": "aether-studio-delta-v2-to-v4.adpatch",
+                  "sizeBytes": 1800000,
+                  "sha256": "psha2",
+                  "downloadUrl": "https://example.com/p2.adpatch"
+                },
+                {
+                  "fromVersionCode": 3,
+                  "fromVersionName": "1.0.3",
+                  "fromSha256": "sha_v3",
+                  "fileName": "aether-studio-delta-v3-to-v4.adpatch",
+                  "sizeBytes": 900000,
+                  "sha256": "psha3",
+                  "downloadUrl": "https://example.com/p3.adpatch"
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val manifest = UpdateManifest.parse(json)
+        assertEquals(4, manifest.versionCode)
+        assertEquals("1.0.4", manifest.versionName)
+        assertEquals(2, manifest.patches.size)
+
+        val matched = manifest.findMatchingPatch("SHA_V3")
+        assertNotNull(matched)
+        assertEquals(900_000L, matched!!.sizeBytes)
+        assertNull(manifest.findMatchingPatch("unknown_sha"))
+        assertTrue(manifest.isSignatureCompatible("aa:bb:cc:dd"))
+        assertFalse(manifest.isSignatureCompatible("11:22:33:44"))
+    }
+
+    @Test
+    fun `update manager exposes fileprovider uri and clears updates cache`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val manager = AppUpdateManager(context)
+        manager.updatesDir.mkdirs()
+        val fakeApk = File(manager.updatesDir, "update_v2.apk").apply { writeBytes(ByteArray(128)) }
+
+        val uri = manager.buildInstallUri(fakeApk)
+        assertEquals("content", uri.scheme)
+        assertTrue(uri.toString().contains(".fileprovider"))
+        assertTrue(manager.getCachedUpdatesSizeBytes() >= 128L)
+
+        val freed = manager.clearCachedUpdates()
+        assertTrue(freed >= 128L)
+        assertFalse(fakeApk.exists())
+        assertEquals(0L, manager.getCachedUpdatesSizeBytes())
     }
 }

@@ -7,7 +7,15 @@ import com.example.data.local.ScriptSceneEntity
 import com.example.data.local.StoryboardShotEntity
 import com.example.data.local.WorldEnvironmentEntity
 import com.example.export.ProductionBibleExporter
+import com.example.update.DeltaPatcher
+import com.example.update.UpdateManifest
 import com.example.util.ArabicFormatters
+import java.io.ByteArrayOutputStream
+import java.io.DataOutputStream
+import java.io.File
+import java.io.IOException
+import java.nio.file.Files
+import java.util.zip.GZIPOutputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -122,6 +130,145 @@ class ExampleUnitTest {
         assertTrue(fountain.contains("@طارق"))
         assertTrue(fountain.contains("(بهمس)"))
         assertTrue(fountain.contains("هل تسمعني؟"))
+    }
+
+    @Test
+    fun deltaPatcherReconstructsMultiChunkOutputWithNegativeSeekAndBounds() {
+        val dir = Files.createTempDirectory("delta_test").toFile()
+        try {
+            val oldBytes = ByteArray(90_000) { i -> ((i * 31 + 7) and 0xFF).toByte() }
+            val oldFile = File(dir, "old.bin").apply { writeBytes(oldBytes) }
+
+            // Block 1: 70,000 bytes (crosses 64 KB buffer) from old[0..] with diff +1, extra tail, seek back to old[100]
+            val diff1 = ByteArray(70_000) { 1 }
+            val extra1 = "HELLO_AETHER".toByteArray(Charsets.UTF_8)
+            // Block 2: 200 bytes from old[100..299] verbatim, then seek far past EOF (+200,000)
+            val diff2 = ByteArray(200) { 0 }
+            // Block 3: 5 bytes while oldPos > oldLen (must emit diff3 verbatim without throwing)
+            val diff3 = byteArrayOf(10, 20, 30, 40, 50)
+            // Block 4: seek far negative (-300,000) so oldPos < 0, add 4 bytes verbatim, plus extra tail
+            val diff4 = byteArrayOf(99, 98, 97, 96)
+            val extra4 = "END".toByteArray(Charsets.UTF_8)
+
+            val expected = ByteArrayOutputStream().apply {
+                for (i in 0 until 70_000) write(((oldBytes[i].toInt() and 0xFF) + 1) and 0xFF)
+                write(extra1)
+                write(oldBytes, 100, 200)
+                write(diff3)
+                write(diff4)
+                write(extra4)
+            }.toByteArray()
+
+            val expectedFile = File(dir, "expected.bin").apply { writeBytes(expected) }
+            val expectedSha = DeltaPatcher.sha256(expectedFile)
+
+            val patchFile = buildTestPatch(
+                file = File(dir, "patch.adpatch"),
+                newSize = expected.size.toLong(),
+                controls = listOf(
+                    Triple(70_000L, extra1.size.toLong(), -70_000L + 100L),
+                    Triple(200L, 0L, 200_000L),
+                    Triple(5L, 0L, -300_000L),
+                    Triple(4L, extra4.size.toLong(), 0L)
+                ),
+                diff = diff1 + diff2 + diff3 + diff4,
+                extra = extra1 + extra4
+            )
+
+            val outFile = File(dir, "out.bin")
+            val actualSha = DeltaPatcher.applyPatch(oldFile, patchFile, outFile, expectedSha)
+            assertEquals(expectedSha, actualSha)
+            assertTrue(outFile.readBytes().contentEquals(expected))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun deltaPatcherRejectsBadMagicAndDeletesOutputOnShaMismatch() {
+        val dir = Files.createTempDirectory("delta_err").toFile()
+        try {
+            val oldFile = File(dir, "old.bin").apply { writeBytes("abcdef".toByteArray()) }
+            val badMagic = File(dir, "bad.adpatch").apply { writeBytes(ByteArray(64) { 0x41 }) }
+            val outFile = File(dir, "out.bin")
+
+            var threwMagic = false
+            try {
+                DeltaPatcher.applyPatch(oldFile, badMagic, outFile)
+            } catch (_: IOException) {
+                threwMagic = true
+            }
+            assertTrue(threwMagic)
+            assertFalse(outFile.exists())
+
+            val validPatch = buildTestPatch(
+                file = File(dir, "ok.adpatch"),
+                newSize = 3L,
+                controls = listOf(Triple(0L, 3L, 0L)),
+                diff = ByteArray(0),
+                extra = "xyz".toByteArray()
+            )
+            var threwSha = false
+            try {
+                DeltaPatcher.applyPatch(oldFile, validPatch, outFile, expectedTargetSha256 = "0".repeat(64))
+            } catch (_: IOException) {
+                threwSha = true
+            }
+            assertTrue(threwSha)
+            assertFalse(outFile.exists())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun formatBytesSavingsAndRepoSlugValidationBehaveCleanly() {
+        assertEquals("512 B", ArabicFormatters.formatBytes(512))
+        assertEquals("2 KB", ArabicFormatters.formatBytes(2048))
+        assertEquals("2.5 MB", ArabicFormatters.formatBytes((2.5 * 1_048_576).toLong()))
+        assertEquals(90, ArabicFormatters.formatSavingsPercent(2_000_000, 20_000_000))
+        assertEquals(0, ArabicFormatters.formatSavingsPercent(25_000_000, 20_000_000))
+        assertTrue(UpdateManifest.isValidRepoSlug("mimr5445-dev/astdio"))
+        assertFalse(UpdateManifest.isValidRepoSlug("mimr5445-dev/astdio/extra"))
+        assertFalse(UpdateManifest.isValidRepoSlug("../evil"))
+        assertFalse(UpdateManifest.isValidRepoSlug("only-owner"))
+    }
+
+    private fun buildTestPatch(
+        file: File,
+        newSize: Long,
+        controls: List<Triple<Long, Long, Long>>,
+        diff: ByteArray,
+        extra: ByteArray
+    ): File {
+        fun gz(bytes: ByteArray): ByteArray = ByteArrayOutputStream().use { raw ->
+            GZIPOutputStream(raw).use { it.write(bytes) }
+            raw.toByteArray()
+        }
+        val ctrlRaw = ByteArrayOutputStream().apply {
+            DataOutputStream(this).use { dos ->
+                controls.forEach { (a, c, s) ->
+                    dos.writeLong(a)
+                    dos.writeLong(c)
+                    dos.writeLong(s)
+                }
+            }
+        }.toByteArray()
+        val ctrlGz = gz(ctrlRaw)
+        val diffGz = gz(diff)
+        val extraGz = gz(extra)
+
+        DataOutputStream(file.outputStream()).use { out ->
+            out.write("AETHERD1".toByteArray(Charsets.US_ASCII))
+            out.writeLong(newSize)
+            out.writeLong(ctrlGz.size.toLong())
+            out.writeLong(diffGz.size.toLong())
+            out.writeLong(extraGz.size.toLong())
+            out.write(ctrlGz)
+            out.write(diffGz)
+            out.write(extraGz)
+        }
+        return file
         assertTrue(fountain.contains("[[إرشاد الصوت والإضاءة: إضاءة باردة]]"))
         assertTrue(fountain.endsWith("> النهاية <"))
         assertFalse(fountain.contains("SCENE 010"))

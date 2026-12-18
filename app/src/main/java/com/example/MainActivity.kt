@@ -16,8 +16,10 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -58,6 +60,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.ui.screens.CreationStageScreen
 import com.example.ui.screens.ProductionBibleScreen
+import com.example.ui.screens.UpdatesScreen
 import com.example.ui.screens.VaultScreen
 import com.example.ui.theme.AetherCinemaTheme
 import com.example.ui.theme.BurnishedGold
@@ -70,9 +73,11 @@ import com.example.ui.theme.SilverMist
 import com.example.ui.theme.SmokedVelvet
 import com.example.ui.viewmodel.StudioGenerationState
 import com.example.ui.viewmodel.StudioViewModel
+import com.example.ui.viewmodel.UpdateViewModel
 
 private const val ROUTE_STUDIO = "studio"
 private const val ROUTE_VAULT = "vault"
+private const val ROUTE_UPDATES = "updates"
 private const val ROUTE_BIBLE = "bible/{projectId}"
 
 class MainActivity : ComponentActivity() {
@@ -94,7 +99,8 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun AetherStudioApp(
-    viewModel: StudioViewModel = viewModel()
+    viewModel: StudioViewModel = viewModel(),
+    updateViewModel: UpdateViewModel = viewModel()
 ) {
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -124,6 +130,15 @@ fun AetherStudioApp(
     val exportState by viewModel.exportState.collectAsStateWithLifecycle()
     val userMessage by viewModel.userMessage.collectAsStateWithLifecycle()
 
+    val installedInfo by updateViewModel.installedInfo.collectAsStateWithLifecycle()
+    val updateUiState by updateViewModel.uiState.collectAsStateWithLifecycle()
+    val configuredRepo by updateViewModel.configuredRepo.collectAsStateWithLifecycle()
+    val hasAccessToken by updateViewModel.hasAccessToken.collectAsStateWithLifecycle()
+    val lastCheckedAt by updateViewModel.lastCheckedAt.collectAsStateWithLifecycle()
+    val cachedUpdateBytes by updateViewModel.cachedBytes.collectAsStateWithLifecycle()
+    val hasAvailableUpdate by updateViewModel.hasAvailableUpdate.collectAsStateWithLifecycle()
+    val updateStatusMessage by updateViewModel.statusMessage.collectAsStateWithLifecycle()
+
     LaunchedEffect(generationState) {
         val created = generationState as? StudioGenerationState.Created ?: return@LaunchedEffect
         viewModel.consumeCreatedNavigation()
@@ -152,6 +167,12 @@ fun AetherStudioApp(
         viewModel.clearTtsError()
     }
 
+    LaunchedEffect(updateStatusMessage) {
+        val msg = updateStatusMessage ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(msg)
+        updateViewModel.consumeStatusMessage()
+    }
+
     val navigateTopLevel: (String) -> Unit = { route ->
         navController.navigate(route) {
             popUpTo(navController.graph.findStartDestination().id) {
@@ -169,7 +190,9 @@ fun AetherStudioApp(
         }
     }
 
-    val showTopLevelNav = currentRoute == ROUTE_STUDIO || currentRoute == ROUTE_VAULT
+    val showTopLevelNav = currentRoute == ROUTE_STUDIO ||
+        currentRoute == ROUTE_VAULT ||
+        currentRoute == ROUTE_UPDATES
     val vaultBadgeLabel = when {
         totalProjectsCount <= 0 -> null
         totalProjectsCount > 99 -> "99+"
@@ -248,6 +271,25 @@ fun AetherStudioApp(
                             ),
                             modifier = Modifier.testTag("nav_vault_tab")
                         )
+                        NavigationBarItem(
+                            selected = currentRoute == ROUTE_UPDATES,
+                            onClick = { navigateTopLevel(ROUTE_UPDATES) },
+                            icon = {
+                                UpdatesTabIcon(
+                                    selected = currentRoute == ROUTE_UPDATES,
+                                    hasUpdate = hasAvailableUpdate
+                                )
+                            },
+                            label = { Text(stringResource(R.string.nav_updates)) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = ObsidianVoid,
+                                selectedTextColor = ChampagneShimmer,
+                                indicatorColor = BurnishedGold,
+                                unselectedIconColor = SilverMist,
+                                unselectedTextColor = SilverMist
+                            ),
+                            modifier = Modifier.testTag("nav_updates_tab")
+                        )
                     }
                 }
             }
@@ -299,6 +341,25 @@ fun AetherStudioApp(
                                 unselectedTextColor = SilverMist
                             ),
                             modifier = Modifier.testTag("rail_vault_tab")
+                        )
+                        NavigationRailItem(
+                            selected = currentRoute == ROUTE_UPDATES,
+                            onClick = { navigateTopLevel(ROUTE_UPDATES) },
+                            icon = {
+                                UpdatesTabIcon(
+                                    selected = currentRoute == ROUTE_UPDATES,
+                                    hasUpdate = hasAvailableUpdate
+                                )
+                            },
+                            label = { Text(stringResource(R.string.nav_updates)) },
+                            colors = NavigationRailItemDefaults.colors(
+                                selectedIconColor = ObsidianVoid,
+                                selectedTextColor = ChampagneShimmer,
+                                indicatorColor = BurnishedGold,
+                                unselectedIconColor = SilverMist,
+                                unselectedTextColor = SilverMist
+                            ),
+                            modifier = Modifier.testTag("rail_updates_tab")
                         )
                     }
                 }
@@ -358,6 +419,28 @@ fun AetherStudioApp(
                             onProjectClick = openProject,
                             onDeleteProject = viewModel::deleteProject,
                             onGoToStudio = { navigateTopLevel(ROUTE_STUDIO) }
+                        )
+                    }
+
+                    composable(ROUTE_UPDATES) {
+                        UpdatesScreen(
+                            installedInfo = installedInfo,
+                            uiState = updateUiState,
+                            configuredRepo = configuredRepo,
+                            hasAccessToken = hasAccessToken,
+                            lastCheckedAt = lastCheckedAt,
+                            cachedBytes = cachedUpdateBytes,
+                            contentPadding = innerPadding,
+                            canRequestPackageInstalls = updateViewModel::canRequestPackageInstalls,
+                            buildInstallUri = updateViewModel::buildInstallUri,
+                            releasesPageUrl = updateViewModel::releasesPageUrl,
+                            onCheckForUpdates = { updateViewModel.checkForUpdates(silent = false) },
+                            onStartDownload = updateViewModel::startUpdateDownload,
+                            onCancelOperation = updateViewModel::cancelActiveOperation,
+                            onSaveSource = updateViewModel::saveUpdateSource,
+                            onClearToken = updateViewModel::clearAccessToken,
+                            onClearCache = updateViewModel::clearUpdateCache,
+                            onShowMessage = updateViewModel::postMessage
                         )
                     }
 
@@ -433,6 +516,37 @@ private fun VaultTabIcon(
                 ) {
                     Text(text = badgeLabel)
                 }
+            }
+        ) {
+            icon()
+        }
+    }
+}
+
+@Composable
+private fun UpdatesTabIcon(
+    selected: Boolean,
+    hasUpdate: Boolean
+) {
+    val icon: @Composable () -> Unit = {
+        Icon(
+            imageVector = if (selected) {
+                Icons.Rounded.SystemUpdate
+            } else {
+                Icons.Outlined.SystemUpdate
+            },
+            contentDescription = stringResource(R.string.nav_updates)
+        )
+    }
+
+    if (!hasUpdate) {
+        icon()
+    } else {
+        BadgedBox(
+            badge = {
+                Badge(
+                    containerColor = if (selected) ObsidianVoid else BurnishedGold
+                )
             }
         ) {
             icon()
