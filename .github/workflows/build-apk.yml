@@ -25,15 +25,6 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Cache Android SDK 36 platform
-        if: env.ANDROID_HOME != ''
-        uses: actions/cache@v4
-        with:
-          path: |
-            ${{ env.ANDROID_HOME }}/platforms/android-36*
-            ${{ env.ANDROID_HOME }}/build-tools/36*
-          key: android-sdk-36-${{ hashFiles('app/build.gradle.kts') }}
-
       - name: Accept Android SDK licenses
         run: |
           if [ -n "$ANDROID_HOME" ] && [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then

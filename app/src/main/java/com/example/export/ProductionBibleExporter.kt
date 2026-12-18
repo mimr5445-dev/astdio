@@ -376,11 +376,16 @@ object ProductionBibleExporter {
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
         val outFile = File(exportsDir, "${safeName}_${stamp}.${format.extension}")
 
-        when (format) {
-            ExportFormat.PLAIN_TEXT -> outFile.writeText(toPlainText(bible), Charsets.UTF_8)
-            ExportFormat.MARKDOWN -> outFile.writeText(toMarkdown(bible), Charsets.UTF_8)
-            ExportFormat.FOUNTAIN -> outFile.writeText(toFountain(bible), Charsets.UTF_8)
-            ExportFormat.PDF -> writePdf(context, bible, outFile)
+        try {
+            when (format) {
+                ExportFormat.PLAIN_TEXT -> outFile.writeText(toPlainText(bible), Charsets.UTF_8)
+                ExportFormat.MARKDOWN -> outFile.writeText(toMarkdown(bible), Charsets.UTF_8)
+                ExportFormat.FOUNTAIN -> outFile.writeText(toFountain(bible), Charsets.UTF_8)
+                ExportFormat.PDF -> writePdf(context, bible, outFile)
+            }
+        } catch (t: Throwable) {
+            runCatching { if (outFile.exists()) outFile.delete() }
+            throw t
         }
 
         val uri = FileProvider.getUriForFile(
@@ -414,12 +419,14 @@ object ProductionBibleExporter {
         val colors = ArabicFormatters.extractHexColors(p.colorPaletteSummary)
 
         val document = PdfDocument()
+        var pageWriter: PdfPageWriter? = null
         try {
             val writer = PdfPageWriter(
                 document = document,
                 projectTitle = p.title,
                 footerPaint = makeTextPaint(cairo, 8.5f, COLOR_INK_MUTED)
             )
+            pageWriter = writer
 
             val heroBadgePaint = makeTextPaint(cairoBold, 9f, COLOR_GOLD_BRIGHT)
             val heroTitlePaint = makeTextPaint(amiriBold, 22f, COLOR_IVORY)
@@ -587,7 +594,8 @@ object ProductionBibleExporter {
                 document.writeTo(stream)
             }
         } finally {
-            document.close()
+            runCatching { pageWriter?.finish() }
+            runCatching { document.close() }
         }
     }
 

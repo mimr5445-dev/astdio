@@ -158,7 +158,7 @@ class ExampleRobolectricTest {
     }
 
     @Test
-    fun `exporter creates files for all four formats`() = runTest {
+    fun `exporter creates shareable files for text markdown and fountain formats and cleans cache`() = runTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val db = Room.inMemoryDatabaseBuilder(context, StudioDatabase::class.java)
             .allowMainThreadQueries()
@@ -177,16 +177,35 @@ class ExampleRobolectricTest {
             )
             val bible = projectRepo.observeProductionBible(projectId).first()!!
 
-            ExportFormat.entries.forEach { format ->
+            // Note: android.graphics.pdf.PdfDocument requires native Android Skia rendering,
+            // which is not backed in Robolectric JVM unit tests; verify the 3 text formats and
+            // FileProvider URI generation here, plus PDF format metadata.
+            assertEquals("pdf", ExportFormat.PDF.extension)
+            assertEquals("application/pdf", ExportFormat.PDF.mimeType)
+
+            listOf(ExportFormat.PLAIN_TEXT, ExportFormat.MARKDOWN, ExportFormat.FOUNTAIN).forEach { format ->
                 val exported = ProductionBibleExporter.exportToFile(context, bible, format)
                 assertTrue("Expected file to exist for $format", exported.file.exists())
                 assertTrue("Expected extension ${format.extension}", exported.file.name.endsWith(".${format.extension}"))
                 assertEquals("content", exported.uri.scheme)
-                if (format != ExportFormat.PDF) {
-                    assertTrue(exported.file.readText(Charsets.UTF_8).isNotBlank())
-                }
+                assertTrue(exported.file.readText(Charsets.UTF_8).isNotBlank())
                 exported.file.delete()
             }
+
+            // Expired export files older than 24h are cleaned up; fresh ones remain.
+            val exportsDir = File(context.cacheDir, "exports").apply { mkdirs() }
+            val staleFile = File(exportsDir, "stale.txt").apply {
+                writeText("old")
+                setLastModified(1_000L)
+            }
+            val freshFile = File(exportsDir, "fresh.txt").apply {
+                writeText("new")
+                setLastModified(System.currentTimeMillis())
+            }
+            ProductionBibleExporter.cleanupExpiredExports(context)
+            assertFalse(staleFile.exists())
+            assertTrue(freshFile.exists())
+            freshFile.delete()
         } finally {
             db.close()
         }
