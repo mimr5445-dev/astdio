@@ -154,9 +154,6 @@ jobs:
         env:
           APP_VERSION_CODE: ${{ steps.ver.outputs.version_code }}
           APP_VERSION_NAME: ${{ steps.ver.outputs.version_name }}
-          KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set -o pipefail
           ./gradlew --no-daemon --stacktrace assembleRelease 2>&1 | tee /tmp/gradle-build.log || {

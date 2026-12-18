@@ -17,6 +17,7 @@ local.properties
 .env
 debug.keystore
 *.jks
+!my-upload-key.jks
 *.p12
 *.keystore
 signing-key-setup/
