@@ -208,6 +208,16 @@ class ExampleRobolectricTest {
             assertFalse(staleFile.exists())
             assertTrue(freshFile.exists())
             freshFile.delete()
+
+            // Verify updates/ FileProvider root in the same Robolectric context
+            // (AndroidX FileProvider caches PathStrategy statically per authority across tests).
+            val updateManager = AppUpdateManager(context)
+            updateManager.updatesDir.mkdirs()
+            val fakeApk = File(updateManager.updatesDir, "update_v2.apk").apply { writeBytes(ByteArray(128)) }
+            val installUri = updateManager.buildInstallUri(fakeApk)
+            assertEquals("content", installUri.scheme)
+            assertTrue(installUri.toString().contains(".fileprovider"))
+            fakeApk.delete()
         } finally {
             db.close()
         }
@@ -267,15 +277,12 @@ class ExampleRobolectricTest {
     }
 
     @Test
-    fun `update manager exposes fileprovider uri and clears updates cache`() {
+    fun `update manager measures and clears updates cache`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val manager = AppUpdateManager(context)
         manager.updatesDir.mkdirs()
         val fakeApk = File(manager.updatesDir, "update_v2.apk").apply { writeBytes(ByteArray(128)) }
 
-        val uri = manager.buildInstallUri(fakeApk)
-        assertEquals("content", uri.scheme)
-        assertTrue(uri.toString().contains(".fileprovider"))
         assertTrue(manager.getCachedUpdatesSizeBytes() >= 128L)
 
         val freed = manager.clearCachedUpdates()

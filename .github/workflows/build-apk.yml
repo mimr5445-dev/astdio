@@ -88,76 +88,6 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
-      - name: Generate one-time permanent signing key (private repo only)
-        if: steps.cfg.outputs.has_release_key != 'true' && github.event.repository.private == true
-        env:
-          REPO_PRIVATE: ${{ github.event.repository.private }}
-        run: |
-          set -euo pipefail
-          if [ "$REPO_PRIVATE" != "true" ]; then
-            echo "Refusing to generate signing key artifact on a non-private repository."
-            exit 0
-          fi
-
-          rm -rf signing-key-setup
-          mkdir -p signing-key-setup
-          chmod 700 signing-key-setup
-
-          PASS="$(openssl rand -hex 16)"
-          echo "::add-mask::$PASS"
-          export KP="$PASS"
-
-          keytool -genkeypair \
-            -keystore signing-key-setup/my-upload-key.jks \
-            -storetype PKCS12 \
-            -storepass:env KP \
-            -alias upload \
-            -keypass:env KP \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -dname "CN=Aether Studio, OU=Mobile, O=Aether Studio, L=Sanaa, C=YE" \
-            >/dev/null 2>&1
-
-          chmod 600 signing-key-setup/my-upload-key.jks
-          base64 -w 0 signing-key-setup/my-upload-key.jks > signing-key-setup/KEYSTORE_BASE64.txt
-          printf '%s' "$PASS" > signing-key-setup/STORE_PASSWORD.txt
-          printf '%s' "$PASS" > signing-key-setup/KEY_PASSWORD.txt
-          chmod 600 signing-key-setup/*.txt
-
-          CERT_FP="$(keytool -list -v \
-            -keystore signing-key-setup/my-upload-key.jks \
-            -alias upload \
-            -storepass:env KP | awk -F'SHA256: ' '/SHA256:/{print $2; exit}')"
-          printf '%s\n' "$CERT_FP" > signing-key-setup/CERT_SHA256.txt
-
-          cat > signing-key-setup/README_AR.txt <<'EOF'
-          ملف إعداد مفتاح التوقيع الدائم لتطبيق أثير ستوديو
-          ==============================================
-          1. افتح المستودع على GitHub ثم:
-             Settings -> Secrets and variables -> Actions -> New repository secret
-          2. أضف 3 أسرار بهذه الأسماء بالضبط:
-             - KEYSTORE_BASE64 : انسخ محتوى KEYSTORE_BASE64.txt كاملاً
-             - STORE_PASSWORD  : انسخ محتوى STORE_PASSWORD.txt
-             - KEY_PASSWORD    : انسخ محتوى KEY_PASSWORD.txt
-          3. احتفظ بنسخة احتياطية آمنة من ملف my-upload-key.jks وكلمة المرور خارج GitHub.
-             فقدانه يعني عدم إمكانية تثبيت تحديثات فوق النسخ المثبّتة.
-          4. مهم جداً: احذف هذا الـ Artifact (signing-key-setup-DELETE-AFTER-USE) من صفحة
-             التشغيل في Actions فور انتهائك وقبل تحويل المستودع إلى عام!
-          EOF
-
-          echo "One-time signing key setup bundle generated (credentials masked, never printed)."
-          echo "Certificate SHA-256: $CERT_FP"
-
-      - name: Upload one-time signing key setup artifact (DELETE AFTER USE)
-        if: steps.cfg.outputs.has_release_key != 'true' && github.event.repository.private == true
-        uses: actions/upload-artifact@v4
-        with:
-          name: signing-key-setup-DELETE-AFTER-USE
-          path: signing-key-setup/
-          retention-days: 1
-          if-no-files-found: error
-
       - name: Decode permanent release keystore
         id: keystore
         if: steps.cfg.outputs.has_release_key == 'true'
@@ -393,6 +323,76 @@ jobs:
           name: aether-studio-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
+
+      - name: Generate one-time permanent signing key (private repo only)
+        if: steps.cfg.outputs.has_release_key != 'true' && github.event.repository.private == true
+        env:
+          REPO_PRIVATE: ${{ github.event.repository.private }}
+        run: |
+          set -euo pipefail
+          if [ "$REPO_PRIVATE" != "true" ]; then
+            echo "Refusing to generate signing key artifact on a non-private repository."
+            exit 0
+          fi
+
+          rm -rf signing-key-setup
+          mkdir -p signing-key-setup
+          chmod 700 signing-key-setup
+
+          PASS="$(openssl rand -hex 16)"
+          echo "::add-mask::$PASS"
+          export KP="$PASS"
+
+          keytool -genkeypair \
+            -keystore signing-key-setup/my-upload-key.jks \
+            -storetype PKCS12 \
+            -storepass:env KP \
+            -alias upload \
+            -keypass:env KP \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=Aether Studio, OU=Mobile, O=Aether Studio, L=Sanaa, C=YE" \
+            >/dev/null 2>&1
+
+          chmod 600 signing-key-setup/my-upload-key.jks
+          base64 -w 0 signing-key-setup/my-upload-key.jks > signing-key-setup/KEYSTORE_BASE64.txt
+          printf '%s' "$PASS" > signing-key-setup/STORE_PASSWORD.txt
+          printf '%s' "$PASS" > signing-key-setup/KEY_PASSWORD.txt
+          chmod 600 signing-key-setup/*.txt
+
+          CERT_FP="$(LC_ALL=C keytool -list -v \
+            -keystore signing-key-setup/my-upload-key.jks \
+            -alias upload \
+            -storepass:env KP | awk -F'SHA256: ' '/SHA256:/{print $2; exit}')"
+          printf '%s\n' "$CERT_FP" > signing-key-setup/CERT_SHA256.txt
+
+          cat > signing-key-setup/README_AR.txt <<'EOF'
+          ملف إعداد مفتاح التوقيع الدائم لتطبيق أثير ستوديو
+          ==============================================
+          1. افتح المستودع على GitHub ثم:
+             Settings -> Secrets and variables -> Actions -> New repository secret
+          2. أضف 3 أسرار بهذه الأسماء بالضبط:
+             - KEYSTORE_BASE64 : انسخ محتوى KEYSTORE_BASE64.txt كاملاً
+             - STORE_PASSWORD  : انسخ محتوى STORE_PASSWORD.txt
+             - KEY_PASSWORD    : انسخ محتوى KEY_PASSWORD.txt
+          3. احتفظ بنسخة احتياطية آمنة من ملف my-upload-key.jks وكلمة المرور خارج GitHub.
+             فقدانه يعني عدم إمكانية تثبيت تحديثات فوق النسخ المثبّتة.
+          4. مهم جداً: احذف هذا الـ Artifact (signing-key-setup-DELETE-AFTER-USE) من صفحة
+             التشغيل في Actions فور انتهائك وقبل تحويل المستودع إلى عام!
+          EOF
+
+          echo "One-time signing key setup bundle generated (credentials masked, never printed)."
+          echo "Certificate SHA-256: $CERT_FP"
+
+      - name: Upload one-time signing key setup artifact (DELETE AFTER USE)
+        if: steps.cfg.outputs.has_release_key != 'true' && github.event.repository.private == true
+        uses: actions/upload-artifact@v4
+        with:
+          name: signing-key-setup-DELETE-AFTER-USE
+          path: signing-key-setup/
+          retention-days: 1
+          if-no-files-found: error
 
       - name: Upload JUnit test reports
         if: always()
