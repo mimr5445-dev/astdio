@@ -8,27 +8,26 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Download and inspect v1.0.10 & v1.0.11 APKs
+      - name: Compare v1.0.10 and v1.0.11 certs, manifest, and APK entries
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mkdir -p /tmp/insp && cd /tmp/insp
-          gh release download v1.0.10 --repo "$GITHUB_REPOSITORY" --pattern "*.apk" --pattern "update-manifest.json"
-          mv update-manifest.json mf10.json
-          gh release download v1.0.11 --repo "$GITHUB_REPOSITORY" --pattern "*.apk" --pattern "*.adpatch" --pattern "update-manifest.json"
-          mv update-manifest.json mf11.json
+          gh release download v1.0.10 --repo "$GITHUB_REPOSITORY" --pattern "*.apk"
+          gh release download v1.0.11 --repo "$GITHUB_REPOSITORY" --pattern "*.apk"
           BT="$(ls -1d "${ANDROID_HOME}/build-tools"/* | sort -V | tail -n 1)"
-          emit() {
-            echo "::notice::$1"
-          }
-          emit "V10_PKG: $("$BT/aapt2" dump badging aether-studio-release-v1.0.10.apk | head -n 4 | tr '\n' ' ')"
-          emit "V11_PKG: $("$BT/aapt2" dump badging aether-studio-release-v1.0.11.apk | head -n 4 | tr '\n' ' ')"
-          emit "V10_SIG: $("$BT/apksigner" verify --verbose --print-certs aether-studio-release-v1.0.10.apk | grep -E 'Verified|Signer #1 certificate SHA-256|Signer #1 certificate DN|Signer #1 key' | tr '\n' ' | ')"
-          emit "V11_SIG: $("$BT/apksigner" verify --verbose --print-certs aether-studio-release-v1.0.11.apk | grep -E 'Verified|Signer #1 certificate SHA-256|Signer #1 certificate DN|Signer #1 key' | tr '\n' ' | ')"
-          emit "V10_ALIGN: $("$BT/zipalign" -c 4 aether-studio-release-v1.0.10.apk && echo OK || echo FAIL) / 16K: $("$BT/zipalign" -c -P 16 4 aether-studio-release-v1.0.10.apk && echo OK || echo FAIL)"
-          emit "V11_ALIGN: $("$BT/zipalign" -c 4 aether-studio-release-v1.0.11.apk && echo OK || echo FAIL) / 16K: $("$BT/zipalign" -c -P 16 4 aether-studio-release-v1.0.11.apk && echo OK || echo FAIL)"
-          emit "V11_FLAGS: $("$BT/aapt2" dump xmltree aether-studio-release-v1.0.11.apk --file AndroidManifest.xml | grep -E 'testOnly|debuggable|extractNativeLibs|versionCode|versionName|compileSdk' | tr -s ' ' | tr '\n' ' | ')"
-          emit "V11_DEX_SO: $(unzip -l aether-studio-release-v1.0.11.apk | grep -E 'classes.*\.dex|resources\.arsc|\.so$' | tr -s ' ' | tr '\n' ' | ')"
-          emit "MF11: $(tr -d '\n' < mf11.json | tr -s ' ')"
-          emit "SHA10: $(sha256sum aether-studio-release-v1.0.10.apk) | SHA11: $(sha256sum aether-studio-release-v1.0.11.apk)"
+          V10_CERT="$("$BT/apksigner" verify --print-certs aether-studio-release-v1.0.10.apk 2>&1 | tr '\n' ' ; ')"
+          V11_CERT="$("$BT/apksigner" verify --print-certs aether-studio-release-v1.0.11.apk 2>&1 | tr '\n' ' ; ')"
+          echo "::notice::V10_CERT=$V10_CERT"
+          echo "::notice::V11_CERT=$V11_CERT"
+          "$BT/aapt2" dump xmltree aether-studio-release-v1.0.10.apk --file AndroidManifest.xml > m10.txt
+          "$BT/aapt2" dump xmltree aether-studio-release-v1.0.11.apk --file AndroidManifest.xml > m11.txt
+          MDIFF="$(diff -u m10.txt m11.txt | grep -E '^[+-][^+-]' | tr -s ' ' | tr '\n' ' | ' || true)"
+          echo "::notice::MANIFEST_DIFF=$MDIFF"
+          V10_ERR="$("$BT/apksigner" verify -v aether-studio-release-v1.0.10.apk 2>&1 | grep -i -E 'warn|error|fail' | tr '\n' ' | ' || true)"
+          V11_ERR="$("$BT/apksigner" verify -v aether-studio-release-v1.0.11.apk 2>&1 | grep -i -E 'warn|error|fail' | tr '\n' ' | ' || true)"
+          echo "::notice::V10_WARN=$V10_ERR | V11_WARN=$V11_ERR"
+          # Check zip structure & compression method of classes*.dex and lib/*.so and resources.arsc
+          "$BT/zipalign" -c -v 4 aether-studio-release-v1.0.11.apk | grep -E 'classes|resources\.arsc|\.so$|BAD' | tr -s ' ' | tr '\n' ' | ' > z11.txt
+          echo "::notice::Z11=$(head -c 500 z11.txt)"
